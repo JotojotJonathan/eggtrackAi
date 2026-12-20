@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { createStaffAccount, getUsers, resetUserPassword, resolveMediaUrl } from '../../api/api';
+import { createStaffAccount, getUsers, resetUserPassword } from '../../api/api';
 import type { StaffMember } from '../../api/api';
+import MediaImage from '../../components/MediaImage';
 import SearchBar from '../../components/SearchBar';
 import Pagination from '../../components/Pagination';
 import {
@@ -194,10 +195,12 @@ const AdminUsers = () => {
                         <div className="flex items-center gap-3">
                           <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                             {u.avatar_url ? (
-                              <img
-                                src={resolveMediaUrl(u.avatar_url)}
+                              <MediaImage
+                                src={u.avatar_url}
                                 alt={u.username}
                                 className="h-full w-full object-cover"
+                                onRefresh={loadUsers}
+                                fallback={<Icon name="user" className="h-4 w-4" />}
                               />
                             ) : (
                               <Icon name="user" className="h-4 w-4" />

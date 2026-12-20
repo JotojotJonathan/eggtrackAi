@@ -16,8 +16,10 @@ pymysql.install_as_MySQLdb()
 
 import os
 import socket
+import ssl
 from datetime import timedelta
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 from pathlib import Path
 
@@ -27,21 +29,55 @@ load_dotenv()  # Load environment variables from .env
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def env_bool(name, default=False):
+    raw_value = os.getenv(name)
+    if raw_value is None:
+        return default
+    return raw_value.strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def env_int(name, default):
+    raw_value = os.getenv(name)
+    if raw_value is None or not raw_value.strip():
+        return default
+    try:
+        return int(raw_value)
+    except ValueError:
+        raise ImproperlyConfigured(f'{name} must be an integer.')
+
+
+def env_list(name, default=''):
+    return [
+        item.strip()
+        for item in os.getenv(name, default).split(',')
+        if item.strip()
+    ]
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-gz_t^v*hqhk*3eor70lh5kuxe*7_dx#79qx+d1_uz0e3_r2@hi')
+INSECURE_SECRET_KEY = 'django-insecure-gz_t^v*hqhk*3eor70lh5kuxe*7_dx#79qx+d1_uz0e3_r2@hi'
+SECRET_KEY = os.getenv('SECRET_KEY', INSECURE_SECRET_KEY)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv('DEBUG', 'True').strip().lower() in ('1', 'true', 'yes', 'on')
+DEBUG = env_bool('DEBUG', True)
 
-# Allow both localhost and LAN IP
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.getenv('ALLOWED_HOSTS', '127.0.0.1,localhost,*').split(',')
-    if host.strip()
-]
+if not DEBUG and (not SECRET_KEY or SECRET_KEY == INSECURE_SECRET_KEY):
+    raise ImproperlyConfigured(
+        'SECRET_KEY must be set to a strong unique value when DEBUG=False.'
+    )
+
+# Allow both localhost and LAN IP locally; production must use explicit hosts.
+ALLOWED_HOSTS = env_list('ALLOWED_HOSTS', '127.0.0.1,localhost,*')
+if not DEBUG:
+    ALLOWED_HOSTS = [host for host in ALLOWED_HOSTS if host != '*']
+    if not ALLOWED_HOSTS:
+        raise ImproperlyConfigured(
+            'ALLOWED_HOSTS must be configured when DEBUG=False.'
+        )
+
 
 def get_lan_ip():
     """Get the local network IP of this machine"""
@@ -55,9 +91,10 @@ def get_lan_ip():
     except Exception:
         return None
 
-LAN_IP = get_lan_ip()
-print(f"Local Network IP detected: {LAN_IP}")
-print(f"Access from phone at: http://{LAN_IP}:8000/api/")
+LAN_IP = get_lan_ip() if DEBUG else None
+if DEBUG:
+    print(f"Local Network IP detected: {LAN_IP}")
+    print(f"Access from phone at: http://{LAN_IP}:8000/api/")
 
 # Application definition
 
@@ -92,6 +129,7 @@ SIMPLE_JWT = {
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -124,9 +162,32 @@ WSGI_APPLICATION = 'eggtrack_backend.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
+DB_ENGINE = os.getenv('DB_ENGINE', 'django.db.backends.mysql').strip()
+DB_SSL = env_bool('DB_SSL', False) or bool(os.getenv('DB_SSL_CA'))
+DATABASE_OPTIONS = {}
+
+if DB_SSL:
+    default_verify_paths = ssl.get_default_verify_paths()
+    ssl_ca = (
+        os.getenv('DB_SSL_CA', '').strip()
+        or default_verify_paths.cafile
+        or default_verify_paths.openssl_cafile
+    )
+    if not ssl_ca or not Path(ssl_ca).is_file():
+        raise ImproperlyConfigured(
+            'DB_SSL requires DB_SSL_CA pointing to a valid CA bundle.'
+        )
+    DATABASE_OPTIONS['ssl'] = {
+        'ca': ssl_ca,
+        'check_hostname': env_bool('DB_SSL_CHECK_HOSTNAME', True),
+    }
+
+if DB_ENGINE == 'django_tidb' or DB_SSL:
+    DATABASE_OPTIONS['charset'] = 'utf8mb4'
+
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.mysql',
+        'ENGINE': DB_ENGINE,
         'NAME': os.getenv('DB_NAME', 'eggtrack'),
         'USER': os.getenv('DB_USER', 'eggtrack_user'),
         'PASSWORD': os.getenv('DB_PASSWORD', ''),
@@ -134,6 +195,9 @@ DATABASES = {
         'PORT': os.getenv('DB_PORT', '3306'),
     }
 }
+
+if DATABASE_OPTIONS:
+    DATABASES['default']['OPTIONS'] = DATABASE_OPTIONS
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
@@ -167,32 +231,102 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 STATICFILES_DIRS = []
-STATIC_ROOT = '/app/static'
+STATIC_ROOT = Path(os.getenv('STATIC_ROOT', BASE_DIR / 'staticfiles'))
+
+USE_S3_MEDIA = env_bool('USE_S3_MEDIA', False)
+S3_ENDPOINT_URL = os.getenv('NEON_STORAGE_ENDPOINT', '').strip()
+S3_BUCKET_NAME = os.getenv('NEON_STORAGE_BUCKET', '').strip()
+S3_REGION_NAME = os.getenv('NEON_STORAGE_REGION', 'ap-southeast-1').strip()
+S3_ACCESS_KEY = os.getenv('NEON_STORAGE_ACCESS_KEY_ID', '').strip()
+S3_SECRET_KEY = os.getenv('NEON_STORAGE_SECRET_ACCESS_KEY', '').strip()
+S3_SIGNED_URL_EXPIRE_SECONDS = env_int(
+    'NEON_SIGNED_URL_EXPIRE_SECONDS',
+    3600,
+)
+if not 1 <= S3_SIGNED_URL_EXPIRE_SECONDS <= 604800:
+    raise ImproperlyConfigured(
+        'NEON_SIGNED_URL_EXPIRE_SECONDS must be between 1 and 604800.'
+    )
+
+if USE_S3_MEDIA and not all([
+    S3_ENDPOINT_URL,
+    S3_BUCKET_NAME,
+    S3_ACCESS_KEY,
+    S3_SECRET_KEY,
+]):
+    raise ImproperlyConfigured(
+        'Neon object storage requires NEON_STORAGE_ENDPOINT, '
+        'NEON_STORAGE_BUCKET, NEON_STORAGE_ACCESS_KEY_ID, and '
+        'NEON_STORAGE_SECRET_ACCESS_KEY when USE_S3_MEDIA=True.'
+    )
+
+S3_STORAGE_OPTIONS = {
+    'access_key': S3_ACCESS_KEY,
+    'secret_key': S3_SECRET_KEY,
+    'bucket_name': S3_BUCKET_NAME,
+    'endpoint_url': S3_ENDPOINT_URL,
+    'region_name': S3_REGION_NAME,
+    'addressing_style': 'path',
+    'signature_version': 's3v4',
+    'default_acl': None,
+    'querystring_auth': True,
+    'querystring_expire': S3_SIGNED_URL_EXPIRE_SECONDS,
+    'file_overwrite': False,
+    'object_parameters': {
+        'CacheControl': 'private, max-age=31536000, immutable',
+    },
+}
 
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = Path(os.getenv('MEDIA_ROOT', BASE_DIR / 'media'))
+if USE_S3_MEDIA:
+    MEDIA_URL = f"{S3_ENDPOINT_URL.rstrip('/')}/{S3_BUCKET_NAME}/"
+
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
+if USE_S3_MEDIA:
+    STORAGES['default'] = {
+        'BACKEND': 'storages.backends.s3.S3Storage',
+        'OPTIONS': S3_STORAGE_OPTIONS,
+    }
 
 # ============================================================
 # CORS & CSRF SETTINGS (for phone access via LAN)
 # ============================================================
-CORS_ALLOW_ALL_ORIGINS = True
-CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOW_ALL_ORIGINS = env_bool('CORS_ALLOW_ALL_ORIGINS', DEBUG)
+if not DEBUG:
+    CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOWED_ORIGINS = env_list('CORS_ALLOWED_ORIGINS', '')
+CORS_ALLOW_CREDENTIALS = env_bool('CORS_ALLOW_CREDENTIALS', True)
 
-CSRF_TRUSTED_ORIGINS = [
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-    'http://localhost:5174',
-    'http://127.0.0.1:5174',
-]
+CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS', '')
+if not CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS = [
+        'http://localhost:5173',
+        'http://127.0.0.1:5173',
+        'http://localhost:5174',
+        'http://127.0.0.1:5174',
+    ]
 
-if LAN_IP:
-    CSRF_TRUSTED_ORIGINS.extend([
-        f'http://{LAN_IP}:5173',
-        f'http://{LAN_IP}:5174',
-        f'http://{LAN_IP}:8000',
-    ])
+    if DEBUG and LAN_IP:
+        CSRF_TRUSTED_ORIGINS.extend([
+            f'http://{LAN_IP}:5173',
+            f'http://{LAN_IP}:5174',
+            f'http://{LAN_IP}:8000',
+        ])
+
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SECURE_SSL_REDIRECT = env_bool('SECURE_SSL_REDIRECT', False)
 
 # ============================================================
 # EMAIL SETTINGS

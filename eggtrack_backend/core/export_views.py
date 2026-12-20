@@ -4,13 +4,15 @@ CSV export views for all major models.
 import csv
 import io
 import json
-import os
+import shutil
 import zipfile
-from django.conf import settings
+from botocore.exceptions import ClientError
 from django.contrib.auth import get_user_model
 from django.core import serializers as django_serializers
-from django.http import HttpResponse
+from django.core.files.storage import default_storage
+from django.http import HttpResponse, JsonResponse
 from rest_framework.decorators import api_view, permission_classes
+from .media_service import MEDIA_STORAGE_ERRORS
 from .models import (
     Order, Buyer, Production, ProductionSizeCount, Payment, Delivery,
     Inventory, InventoryItem, StockLog, Alert, AIForecast, EggPrice,
@@ -98,6 +100,44 @@ def _accounts_export():
     return accounts
 
 
+def _is_missing_storage_error(exc):
+    if isinstance(exc, FileNotFoundError):
+        return True
+    if isinstance(exc, ClientError):
+        error = exc.response.get('Error', {})
+        code = str(error.get('Code', ''))
+        status_code = exc.response.get('ResponseMetadata', {}).get(
+            'HTTPStatusCode'
+        )
+        if code == 'NoSuchBucket':
+            return False
+        return code in ('NoSuchKey', '404', 'NotFound') or status_code == 404
+    return False
+
+
+def _storage_unavailable_response():
+    return JsonResponse(
+        {'error': 'Media storage is unavailable'},
+        status=503,
+    )
+
+
+def _list_storage_files(storage, path=''):
+    try:
+        directories, files = storage.listdir(path)
+    except (FileNotFoundError, ClientError) as exc:
+        if _is_missing_storage_error(exc):
+            return
+        raise
+    for name in sorted(files):
+        yield f'{path}/{name}'.lstrip('/')
+    for directory in sorted(directories):
+        yield from _list_storage_files(
+            storage,
+            f'{path}/{directory}'.lstrip('/'),
+        )
+
+
 @api_view(['GET'])
 @permission_classes([IsAdminRole])
 def export_backup_zip(request):
@@ -128,14 +168,10 @@ def export_backup_zip(request):
     }
     accounts = _accounts_export()
 
-    media_files = []
-    media_root = str(settings.MEDIA_ROOT or '')
-    if media_root and os.path.isdir(media_root):
-        for root, _, files in os.walk(media_root):
-            for name in files:
-                absolute_path = os.path.join(root, name)
-                relative_path = os.path.relpath(absolute_path, media_root)
-                media_files.append(relative_path.replace(os.sep, '/'))
+    try:
+        media_files = list(_list_storage_files(default_storage))
+    except MEDIA_STORAGE_ERRORS:
+        return _storage_unavailable_response()
 
     manifest = {
         'application': 'EggTrack AI',
@@ -149,7 +185,7 @@ def export_backup_zip(request):
             for model in business_models
         },
         'accounts_count': len(accounts),
-        'media_files': media_files,
+        'media_files': [],
         'notes': (
             'Business data, uploaded media, and account records with hashed '
             'passwords. Environment files, secrets, and credentials are excluded.'
@@ -158,7 +194,6 @@ def export_backup_zip(request):
 
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr('manifest.json', json.dumps(manifest, indent=2, default=str))
         archive.writestr('data.json', json.dumps(data, indent=2, default=str))
         archive.writestr('accounts.json', json.dumps(accounts, indent=2, default=str))
         for model in business_models:
@@ -170,13 +205,33 @@ def export_backup_zip(request):
                 f'csv/{csv_name}.csv',
                 _model_csv(model),
             )
-        if media_root and os.path.isdir(media_root):
-            for relative_path in media_files:
-                absolute_path = os.path.join(
-                    media_root,
-                    relative_path.replace('/', os.sep),
-                )
-                archive.write(absolute_path, f'media/{relative_path}')
+        included_media = []
+        for relative_path in media_files:
+            try:
+                media_file = default_storage.open(relative_path, 'rb')
+            except (FileNotFoundError, ClientError) as exc:
+                if _is_missing_storage_error(exc):
+                    continue
+                return _storage_unavailable_response()
+            except MEDIA_STORAGE_ERRORS:
+                return _storage_unavailable_response()
+            try:
+                with media_file:
+                    with archive.open(
+                        f'media/{relative_path}',
+                        'w',
+                    ) as archive_file:
+                        shutil.copyfileobj(media_file, archive_file)
+            except (FileNotFoundError, ClientError) as exc:
+                if _is_missing_storage_error(exc):
+                    continue
+                return _storage_unavailable_response()
+            except MEDIA_STORAGE_ERRORS:
+                return _storage_unavailable_response()
+            included_media.append(relative_path)
+
+        manifest['media_files'] = included_media
+        archive.writestr('manifest.json', json.dumps(manifest, indent=2, default=str))
 
     buffer.seek(0)
     response = HttpResponse(buffer.getvalue(), content_type='application/zip')

@@ -48,6 +48,11 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from . import ai_engine
 from .alerts_service import check_low_stock
+from .media_service import (
+    MEDIA_STORAGE_ERRORS,
+    delete_media_file,
+    signed_media_url,
+)
 
 # Inventory service imports
 from .inventory_service import (
@@ -1037,7 +1042,7 @@ def get_current_user(request):
         'role': profile.role if profile else 'WORKER',
         'phone': profile.phone if profile else '',
         'avatar_url': (
-            profile.avatar.url
+            signed_media_url(profile.avatar)
             if profile and profile.avatar
             else None
         ),
@@ -1084,7 +1089,11 @@ def user_avatar(request):
 
     if request.method == 'DELETE':
         if profile.avatar:
-            profile.avatar.delete(save=False)
+            if not delete_media_file(profile.avatar):
+                return Response(
+                    {'error': 'Failed to delete profile photo'},
+                    status=503,
+                )
             profile.avatar = None
             profile.save(update_fields=['avatar'])
         return Response({'avatar_url': None})
@@ -1094,10 +1103,26 @@ def user_avatar(request):
     if error:
         return Response({'error': error}, status=400)
 
-    if profile.avatar:
-        profile.avatar.delete(save=False)
-    profile.avatar.save(uploaded_file.name, uploaded_file, save=True)
-    return Response({'avatar_url': profile.avatar.url})
+    if profile.avatar and not delete_media_file(profile.avatar):
+        return Response(
+            {'error': 'Failed to replace profile photo'},
+            status=503,
+        )
+    try:
+        profile.avatar.save(uploaded_file.name, uploaded_file, save=True)
+    except MEDIA_STORAGE_ERRORS:
+        return Response(
+            {'error': 'Failed to upload profile photo'},
+            status=503,
+        )
+
+    avatar_url = signed_media_url(profile.avatar)
+    if not avatar_url:
+        return Response(
+            {'error': 'Failed to generate profile photo URL'},
+            status=503,
+        )
+    return Response({'avatar_url': avatar_url})
 
 
 @api_view(['POST'])

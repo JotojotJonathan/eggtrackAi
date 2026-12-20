@@ -7,7 +7,13 @@ from .models import (
 from django.contrib.auth.models import User
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
+from .media_service import signed_media_url
 from .pricing import get_order_unit_price
+
+
+class SignedImageField(serializers.ImageField):
+    def to_representation(self, value):
+        return signed_media_url(value)
 
 
 class BuyerSerializer(serializers.ModelSerializer):
@@ -288,7 +294,7 @@ class UserSerializer(serializers.ModelSerializer):
     def get_avatar_url(self, obj):
         profile = getattr(obj, 'profile', None)
         if profile and profile.avatar:
-            return profile.avatar.url
+            return signed_media_url(profile.avatar)
         return None
 
 
@@ -318,7 +324,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
             'email': self.user.email,
             'role': profile.role if profile else 'WORKER',
             'avatar_url': (
-                profile.avatar.url
+                signed_media_url(profile.avatar)
                 if profile and profile.avatar
                 else None
             ),
@@ -357,6 +363,7 @@ class DeliverySerializer(serializers.ModelSerializer):
     order_payment_method = serializers.CharField(source='order.payment_method', read_only=True)
     order_payment_reference = serializers.CharField(source='order.payment_reference', read_only=True)
     order_payments = PaymentSummarySerializer(source='order.payments', many=True, read_only=True)
+    photo_proof = SignedImageField(required=False, allow_null=True)
 
     class Meta:
         model = Delivery

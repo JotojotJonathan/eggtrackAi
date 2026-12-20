@@ -4,9 +4,9 @@ import {
   assignDeliveryStaff,
   getDeliveries,
   getDeliveryStaff,
-  resolveMediaUrl,
 } from '../../api/api';
 import type { Delivery, DeliveryStatus, StaffMember } from '../../api/api';
+import MediaImage from '../../components/MediaImage';
 import StatusPill from '../../components/StatusPill';
 import { Button, Card, EmptyState, Field, Modal, PageHeader, Select, Spinner } from '../../components/ui';
 import toast from 'react-hot-toast';
@@ -144,9 +144,18 @@ const AdminDeliveries = () => {
     try {
       const res = await getDeliveries();
       setDeliveries(res.data);
+      return res.data;
     } catch {
       toast.error('Failed to load deliveries');
+      return null;
     }
+  };
+
+  const refreshProofDelivery = async () => {
+    if (!proofDelivery) return;
+    const updated = await loadDeliveries();
+    const current = updated?.find((delivery) => delivery.id === proofDelivery.id);
+    if (current) setProofDelivery(current);
   };
 
   const openAssignModal = (delivery: Delivery) => {
@@ -364,10 +373,16 @@ const AdminDeliveries = () => {
               Image Proof
             </h4>
             {proofDelivery.photo_proof ? (
-              <img
-                src={resolveMediaUrl(proofDelivery.photo_proof)}
+              <MediaImage
+                src={proofDelivery.photo_proof}
                 alt="Delivery proof"
                 className="max-h-72 w-full rounded-xl border border-slate-200 bg-slate-50 object-contain dark:border-slate-700 dark:bg-slate-950"
+                onRefresh={refreshProofDelivery}
+                fallback={
+                  <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-slate-300 text-sm text-slate-400 dark:border-slate-700 dark:text-slate-500">
+                    No photo proof uploaded
+                  </div>
+                }
               />
             ) : (
               <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-slate-300 text-sm text-slate-400 dark:border-slate-700 dark:text-slate-500">

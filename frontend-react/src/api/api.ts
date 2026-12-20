@@ -395,21 +395,18 @@ export interface Forecast {
 // ✅ Use VITE_API_BASE_URL from environment (set in .env) for API base path
 //    Falls back to '/api' so Nginx reverse proxy can route /api/ to the backend
 export const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
+const API_ORIGIN = /^https?:\/\//i.test(API_BASE) ? new URL(API_BASE).origin : '';
 
 export const resolveMediaUrl = (url?: string | null) => {
   if (!url) return '';
   if (url.startsWith('data:') || url.startsWith('blob:')) return url;
-  if (/^https?:\/\//i.test(url)) {
-    try {
-      const parsed = new URL(url);
-      if (parsed.pathname.startsWith('/media/')) return parsed.pathname;
-      return url;
-    } catch {
-      return url;
-    }
+  if (/^https?:\/\//i.test(url)) return url;
+  if (url.startsWith('/')) {
+    if (url.startsWith('/media/') && API_ORIGIN) return `${API_ORIGIN}${url}`;
+    return url;
   }
-  if (url.startsWith('/')) return url;
-  return `/media/${url.replace(/^media\//, '')}`;
+  const mediaPath = `/media/${url.replace(/^media\//, '')}`;
+  return API_ORIGIN ? `${API_ORIGIN}${mediaPath}` : mediaPath;
 };
 
 const API = axios.create({

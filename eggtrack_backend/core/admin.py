@@ -1,6 +1,7 @@
 ﻿from django.contrib import admin
 from django.utils.html import format_html
 from django.db.models import Sum, Count
+from .media_service import signed_media_url
 from .models import (
     Buyer, Production, Order, Delivery, Alert, AIForecast,
     UserProfile, Inventory, StockLog, Notification, DeliveryRating,
@@ -141,10 +142,11 @@ class DeliveryAdmin(admin.ModelAdmin):
     
     def photo_preview(self, obj):
         """Display photo proof in admin"""
-        if obj.photo_proof:
+        url = signed_media_url(obj.photo_proof)
+        if url:
             return format_html(
                 '<img src="{}" style="max-width: 300px; border: 1px solid #ccc;" />',
-                obj.photo_proof.url
+                url
             )
         return "No photo"
     photo_preview.short_description = 'Photo Proof'
@@ -193,10 +195,11 @@ class UserProfileAdmin(admin.ModelAdmin):
     readonly_fields = ['avatar_preview']
 
     def avatar_preview(self, obj):
-        if obj.avatar:
+        url = signed_media_url(obj.avatar)
+        if url:
             return format_html(
                 '<img src="{}" style="max-width: 80px; max-height: 80px; border-radius: 50%;" />',
-                obj.avatar.url,
+                url,
             )
         return 'No avatar'
     avatar_preview.short_description = 'Avatar'

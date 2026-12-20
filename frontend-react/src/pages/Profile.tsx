@@ -2,11 +2,11 @@ import { useRef, useState } from 'react';
 import {
   changePassword,
   removeAvatar,
-  resolveMediaUrl,
   updateCurrentUser,
   uploadAvatar,
 } from '../api/api';
 import { useAuth } from '../context/AuthContext';
+import MediaImage from '../components/MediaImage';
 import { Button, Card, Field, Input, PageHeader } from '../components/ui';
 import toast from 'react-hot-toast';
 
@@ -110,10 +110,16 @@ const Profile = () => {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
             <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-slate-400 ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700">
               {user?.avatar_url ? (
-                <img
-                  src={resolveMediaUrl(user.avatar_url)}
+                <MediaImage
+                  src={user.avatar_url}
                   alt={user.username}
                   className="h-full w-full object-cover"
+                  onRefresh={refreshUser}
+                  fallback={
+                    <span className="text-2xl font-semibold text-slate-500 dark:text-slate-400">
+                      {user?.username?.charAt(0).toUpperCase() || 'U'}
+                    </span>
+                  }
                 />
               ) : (
                 <span className="text-2xl font-semibold text-slate-500 dark:text-slate-400">

@@ -12,6 +12,8 @@ __pycache__/
 node_modules/
 dist/
 build/
+staticfiles/
+eggtrack_backend/media/
 
 .idea/
 .vscode/

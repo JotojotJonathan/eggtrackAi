@@ -5,10 +5,10 @@ import {
   getPendingDeliveries,
   markDelivered,
   markDeliveryFailed,
-  resolveMediaUrl,
 } from '../api/api';
 import type { PaymentMethod } from '../api/api';
 import toast from 'react-hot-toast';
+import MediaImage from '../components/MediaImage';
 import { Button, Card, EmptyState, Field, Input, Modal, Select, Textarea } from '../components/ui';
 import StatusPill from '../components/StatusPill';
 import L from 'leaflet';
@@ -371,10 +371,16 @@ const Delivery = () => {
                   {d.photo_proof && (
                     <div className="mt-3">
                       <p className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">Image Proof</p>
-                      <img
-                        src={resolveMediaUrl(d.photo_proof)}
+                      <MediaImage
+                        src={d.photo_proof}
                         alt="Delivery proof"
                         className="h-24 w-24 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
+                        onRefresh={loadDeliveries}
+                        fallback={
+                          <span className="flex h-24 w-24 items-center justify-center rounded-lg border border-dashed border-slate-300 text-center text-[11px] text-slate-400 dark:border-slate-700 dark:text-slate-500">
+                            Image unavailable
+                          </span>
+                        }
                       />
                     </div>
                   )}

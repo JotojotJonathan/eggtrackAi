@@ -5,15 +5,19 @@ import json
 import os
 import tempfile
 import zipfile
+from types import SimpleNamespace
 from unittest.mock import patch
 
+from botocore.exceptions import ClientError
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
+from storages.backends.s3 import S3Storage
 
 from . import ai_engine
+from .media_service import delete_media_file, signed_media_url
 from .models import (
     AIForecast,
     Alert,
@@ -1032,6 +1036,239 @@ class EggTrackAPITestCase(APITestCase):
                 self.worker.profile.refresh_from_db()
                 self.assertFalse(self.worker.profile.avatar)
 
+    def test_private_media_settings_use_one_hour_signed_urls(self):
+        from django.conf import settings
+
+        options = settings.S3_STORAGE_OPTIONS
+        self.assertTrue(options['querystring_auth'])
+        self.assertEqual(options['querystring_expire'], 3600)
+        self.assertIsNone(options['default_acl'])
+        self.assertIn(
+            'private',
+            options['object_parameters']['CacheControl'],
+        )
+
+    def test_signed_s3_storage_url_uses_one_hour_expiration(self):
+        storage = S3Storage(
+            access_key='test-access-key',
+            secret_key='test-secret-key',
+            bucket_name='eggtrack-media',
+            endpoint_url='https://example.storage.ap-southeast-1.aws.neon.tech',
+            region_name='ap-southeast-1',
+            addressing_style='path',
+            signature_version='s3v4',
+            default_acl=None,
+            querystring_auth=True,
+            querystring_expire=3600,
+            file_overwrite=False,
+        )
+
+        url = storage.url('avatars/avatar.png')
+
+        self.assertIn('X-Amz-Expires=3600', url)
+        self.assertIn('X-Amz-Signature=', url)
+        self.assertIn('X-Amz-Credential=', url)
+
+    def test_signed_media_helper_handles_errors_and_deletes(self):
+        class FakeStorage:
+            def __init__(self):
+                self.deleted = []
+                self.fail_url = False
+
+            def url(self, name):
+                if self.fail_url:
+                    raise ClientError(
+                        {'Error': {'Code': 'AccessDenied'}},
+                        'GetObject',
+                    )
+                return f'https://signed.example/{name}?X-Amz-Expires=3600'
+
+            def exists(self, name):
+                return True
+
+            def delete(self, name):
+                self.deleted.append(name)
+
+        class FakeField:
+            def __init__(self, storage, name='avatars/avatar.png'):
+                self.storage = storage
+                self.name = name
+
+            def delete(self, save=False):
+                self.storage.delete(self.name)
+                self.name = None
+
+        storage = FakeStorage()
+        field = FakeField(storage)
+
+        self.assertEqual(
+            signed_media_url(field),
+            'https://signed.example/avatars/avatar.png?X-Amz-Expires=3600',
+        )
+        self.assertTrue(delete_media_file(field))
+        self.assertEqual(storage.deleted, ['avatars/avatar.png'])
+        self.assertIsNone(signed_media_url(None))
+        self.assertIsNone(
+            signed_media_url(SimpleNamespace(name='', storage=storage))
+        )
+
+        storage.fail_url = True
+        self.assertIsNone(
+            signed_media_url(
+                SimpleNamespace(name='avatars/avatar.png', storage=storage)
+            )
+        )
+
+    def test_avatar_urls_use_signed_media_helper(self):
+        self._auth(self.worker)
+        signed_url = 'https://signed.example/avatars/avatar.png?X-Amz-Expires=3600'
+        with tempfile.TemporaryDirectory() as media_root:
+            with self.settings(MEDIA_ROOT=media_root):
+                upload = SimpleUploadedFile(
+                    'avatar.png',
+                    b'\x89PNG\r\n\x1a\nfake-image',
+                    content_type='image/png',
+                )
+                with patch(
+                    'core.views.signed_media_url',
+                    return_value=signed_url,
+                ):
+                    response = self.client.post(
+                        '/api/auth/avatar/',
+                        {'avatar': upload},
+                        format='multipart',
+                    )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.data['avatar_url'], signed_url)
+
+                with patch(
+                    'core.views.signed_media_url',
+                    return_value=signed_url,
+                ):
+                    me = self.client.get('/api/auth/me/')
+                self.assertEqual(me.data['avatar_url'], signed_url)
+
+                self.client.force_authenticate(user=None)
+                with patch(
+                    'core.serializers.signed_media_url',
+                    return_value=signed_url,
+                ):
+                    login = self.client.post(
+                        '/api/auth/login/',
+                        {
+                            'username': 'worker',
+                            'password': 'StrongPass123!',
+                        },
+                        format='json',
+                    )
+                self.assertEqual(login.status_code, 200)
+                self.assertEqual(login.data['user']['avatar_url'], signed_url)
+
+                self.client.force_authenticate(user=None)
+                with patch(
+                    'core.serializers.signed_media_url',
+                    return_value=None,
+                ):
+                    missing_media_login = self.client.post(
+                        '/api/auth/login/',
+                        {
+                            'username': 'worker',
+                            'password': 'StrongPass123!',
+                        },
+                        format='json',
+                    )
+                self.assertEqual(missing_media_login.status_code, 200)
+                self.assertIsNone(
+                    missing_media_login.data['user']['avatar_url']
+                )
+
+                self._auth(self.admin)
+                with patch(
+                    'core.serializers.signed_media_url',
+                    return_value=signed_url,
+                ):
+                    users = self.client.get('/api/users/')
+                worker_data = next(
+                    user for user in users.data
+                    if user['username'] == 'worker'
+                )
+                self.assertEqual(worker_data['avatar_url'], signed_url)
+
+                self._auth(self.worker)
+                with patch(
+                    'core.views.delete_media_file',
+                    return_value=True,
+                ) as delete_mock:
+                    deleted = self.client.delete('/api/auth/avatar/')
+                self.assertEqual(deleted.status_code, 200)
+                self.assertIsNone(deleted.data['avatar_url'])
+                delete_mock.assert_called_once()
+
+    def test_delivery_photo_url_signed_and_authorized(self):
+        order, delivery = self._approved_delivery()
+        signed_url = 'https://signed.example/delivery_proofs/proof.png?X-Amz-Expires=3600'
+        upload = SimpleUploadedFile(
+            'proof.png',
+            b'\x89PNG\r\n\x1a\nfake-image',
+            content_type='image/png',
+        )
+
+        with tempfile.TemporaryDirectory() as media_root:
+            with self.settings(MEDIA_ROOT=media_root):
+                with patch(
+                    'core.serializers.signed_media_url',
+                    return_value=signed_url,
+                ):
+                    response = self.client.post(
+                        f'/api/deliveries/{delivery.id}/mark_delivered/',
+                        {'photo_proof': upload},
+                        format='multipart',
+                    )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    response.data['delivery']['photo_proof'],
+                    signed_url,
+                )
+                self.assertNotIn('signature', response.data['delivery'])
+                self.assertNotIn('signature_data', response.data['delivery'])
+
+                with patch(
+                    'core.serializers.signed_media_url',
+                    return_value=signed_url,
+                ):
+                    assigned = self.client.get(
+                        f'/api/deliveries/{delivery.id}/'
+                    )
+                self.assertEqual(assigned.status_code, 200)
+                self.assertEqual(assigned.data['photo_proof'], signed_url)
+
+                self._auth(self.admin)
+                with patch(
+                    'core.serializers.signed_media_url',
+                    return_value=signed_url,
+                ):
+                    admin = self.client.get(
+                        f'/api/deliveries/{delivery.id}/'
+                    )
+                self.assertEqual(admin.status_code, 200)
+                self.assertEqual(admin.data['photo_proof'], signed_url)
+
+                self._auth(self.worker)
+                self.assertEqual(
+                    self.client.get(
+                        f'/api/deliveries/{delivery.id}/'
+                    ).status_code,
+                    404,
+                )
+
+                self._auth(self.buyer_user)
+                self.assertEqual(
+                    self.client.get(
+                        f'/api/deliveries/{delivery.id}/'
+                    ).status_code,
+                    404,
+                )
+
     def test_admin_reset_password(self):
         self._auth(self.admin)
         response = self.client.post(
@@ -1095,3 +1332,178 @@ class EggTrackAPITestCase(APITestCase):
         self._auth(self.worker)
         forbidden = self.client.get('/api/export/backup/')
         self.assertEqual(forbidden.status_code, 403)
+
+    def test_admin_backup_zip_succeeds_with_missing_media_root(self):
+        self._auth(self.admin)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            missing_media_root = os.path.join(temp_dir, 'missing')
+            with self.settings(MEDIA_ROOT=missing_media_root):
+                response = self.client.get('/api/export/backup/')
+
+        self.assertEqual(response.status_code, 200)
+        with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+            manifest = json.loads(archive.read('manifest.json'))
+            self.assertEqual(manifest['media_files'], [])
+
+    def test_admin_backup_zip_reads_private_storage_and_skips_missing_media(self):
+        self._auth(self.admin)
+
+        class FakePrivateStorage:
+            def listdir(self, path=''):
+                if path == '':
+                    return (['delivery_proofs'], [])
+                if path == 'delivery_proofs':
+                    return ([], ['good.png', 'missing.png'])
+                raise FileNotFoundError(path)
+
+            def open(self, name, mode='rb'):
+                if name == 'delivery_proofs/good.png':
+                    return io.BytesIO(b'private-media')
+                raise ClientError(
+                    {'Error': {'Code': 'NoSuchKey'}},
+                    'GetObject',
+                )
+
+        with patch(
+            'core.export_views.default_storage',
+            FakePrivateStorage(),
+        ):
+            response = self.client.get('/api/export/backup/')
+
+        self.assertEqual(response.status_code, 200)
+        with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+            names = archive.namelist()
+            self.assertIn('media/delivery_proofs/good.png', names)
+            self.assertNotIn('media/delivery_proofs/missing.png', names)
+            self.assertEqual(
+                archive.read('media/delivery_proofs/good.png'),
+                b'private-media',
+            )
+            manifest = json.loads(archive.read('manifest.json'))
+            self.assertEqual(
+                manifest['media_files'],
+                ['delivery_proofs/good.png'],
+            )
+
+    def test_admin_backup_zip_returns_503_when_storage_is_unavailable(self):
+        self._auth(self.admin)
+
+        class BrokenStorage:
+            def listdir(self, path=''):
+                raise ClientError(
+                    {'Error': {'Code': 'AccessDenied'}},
+                    'ListObjects',
+                )
+
+        with patch(
+            'core.export_views.default_storage',
+            BrokenStorage(),
+        ):
+            response = self.client.get('/api/export/backup/')
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(
+            response.json()['error'],
+            'Media storage is unavailable',
+        )
+
+    def test_media_upload_command_discovers_media_and_legacy_files(self):
+        from .management.commands.upload_media_to_storage import iter_local_media
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            base_dir = os.path.join(temp_dir, 'backend')
+            media_root = os.path.join(temp_dir, 'media')
+            os.makedirs(os.path.join(base_dir, 'delivery_proofs'))
+            os.makedirs(os.path.join(media_root, 'avatars'))
+            with open(
+                os.path.join(base_dir, 'delivery_proofs', 'proof.jpg'),
+                'wb',
+            ) as proof:
+                proof.write(b'proof')
+            with open(
+                os.path.join(media_root, 'avatars', 'avatar.png'),
+                'wb',
+            ) as avatar:
+                avatar.write(b'avatar')
+
+            with self.settings(BASE_DIR=base_dir, MEDIA_ROOT=media_root):
+                keys = [key for key, _ in iter_local_media()]
+
+        self.assertEqual(
+            keys,
+            ['avatars/avatar.png', 'delivery_proofs/proof.jpg'],
+        )
+
+    def test_media_upload_command_uploads_verifies_and_skips_existing(self):
+        from django.core.management import call_command
+        from .management.commands import upload_media_to_storage as command_module
+
+        class FakeObject:
+            def __init__(self, bucket, key):
+                self.bucket = bucket
+                self.key = key
+
+            def upload_file(self, filename, ExtraArgs=None):
+                with open(filename, 'rb') as file_handle:
+                    self.bucket.objects[self.key] = file_handle.read()
+                self.bucket.extra_args[self.key] = ExtraArgs or {}
+
+        class FakeBucket:
+            def __init__(self):
+                self.objects = {}
+                self.extra_args = {}
+
+            def Object(self, key):
+                return FakeObject(self, key)
+
+        class FakeStorage:
+            def __init__(self):
+                self.bucket = FakeBucket()
+
+            def exists(self, name):
+                return name in self.bucket.objects
+
+            def open(self, name, mode='rb'):
+                return io.BytesIO(self.bucket.objects[name])
+
+        storage = FakeStorage()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            base_dir = os.path.join(temp_dir, 'backend')
+            media_root = os.path.join(temp_dir, 'media')
+            os.makedirs(os.path.join(base_dir, 'delivery_proofs'))
+            os.makedirs(os.path.join(media_root, 'avatars'))
+            proof_path = os.path.join(base_dir, 'delivery_proofs', 'proof.jpg')
+            avatar_path = os.path.join(media_root, 'avatars', 'avatar.png')
+            with open(proof_path, 'wb') as proof:
+                proof.write(b'proof')
+            with open(avatar_path, 'wb') as avatar:
+                avatar.write(b'avatar')
+
+            with self.settings(
+                BASE_DIR=base_dir,
+                MEDIA_ROOT=media_root,
+                USE_S3_MEDIA=True,
+            ), patch.object(command_module, 'default_storage', storage):
+                first_output = io.StringIO()
+                call_command('upload_media_to_storage', stdout=first_output)
+
+                self.assertIn('2 uploaded', first_output.getvalue())
+                self.assertEqual(
+                    storage.bucket.objects['delivery_proofs/proof.jpg'],
+                    b'proof',
+                )
+                self.assertEqual(
+                    storage.bucket.objects['avatars/avatar.png'],
+                    b'avatar',
+                )
+                self.assertTrue(
+                    storage.bucket.extra_args['delivery_proofs/proof.jpg'][
+                        'CacheControl'
+                    ].startswith('private,')
+                )
+                self.assertTrue(os.path.exists(proof_path))
+
+                second_output = io.StringIO()
+                call_command('upload_media_to_storage', stdout=second_output)
+
+                self.assertIn('2 skipped', second_output.getvalue())
