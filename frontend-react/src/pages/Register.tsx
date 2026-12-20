@@ -1,8 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import axios from 'axios';
 import toast from 'react-hot-toast';
+import { registerBuyer } from '../api/api';
 import { provinces, barangays, provincesList } from '../data/philippines';
+import Icon from '../components/Icon';
+import Brand from '../components/Brand';
+import { Button, Field, Input, Select } from '../components/ui';
+
+const STEPS = ['Account', 'Personal', 'Address'];
 
 const Register = () => {
   const navigate = useNavigate();
@@ -68,7 +73,7 @@ const Register = () => {
 
     setLoading(true);
     try {
-      await axios.post('http://${window.location.hostname}:8000/api/auth/register/', {
+      await registerBuyer({
         username: formData.username,
         password: formData.password,
         email: formData.email,
@@ -80,8 +85,8 @@ const Register = () => {
         purok: formData.purok,
         landmark: formData.landmark,
       });
-      toast.success('🎉 Registration successful! Please log in.');
-      setTimeout(() => navigate('/login'), 1500);
+      toast.success('Registration successful. You can now sign in.');
+      setTimeout(() => navigate('/login'), 1200);
     } catch (error: any) {
       toast.error(error.response?.data?.error || 'Registration failed');
     } finally {
@@ -90,225 +95,266 @@ const Register = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-500 to-green-700 p-4">
-      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-6 lg:p-8 w-full max-w-lg">
-        <div className="text-center mb-6">
-          <h1 className="text-3xl lg:text-4xl font-bold text-green-700 dark:text-green-400">
-            🥚 EggTrack AI
-          </h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-2">Create your buyer account</p>
-        </div>
-
-        {/* Progress Steps */}
-        <div className="flex justify-between mb-6">
-          {['Account', 'Personal', 'Address'].map((label, i) => (
-            <div key={label} className="flex-1 flex flex-col items-center">
-              <div
-                className={`w-8 h-8 rounded-full flex items-center justify-center font-bold ${
-                  step >= i + 1 ? 'bg-green-600 text-white' : 'bg-gray-300 text-gray-600'
-                }`}
-              >
-                {step > i + 1 ? '✓' : i + 1}
-              </div>
-              <span className="text-xs mt-1 text-gray-600 dark:text-gray-400">{label}</span>
-            </div>
-          ))}
-        </div>
-
-        <form onSubmit={handleSubmit}>
-          {step === 1 && (
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1 dark:text-white">Username *</label>
-                <input
-                  type="text"
-                  name="username"
-                  value={formData.username}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 dark:text-white"
-                  placeholder="Choose a username"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1 dark:text-white">Email *</label>
-                <input
-                  type="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 dark:text-white"
-                  placeholder="you@example.com"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1 dark:text-white">Password *</label>
-                <input
-                  type="password"
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 dark:text-white"
-                  placeholder="Min. 6 characters"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1 dark:text-white">Confirm Password *</label>
-                <input
-                  type="password"
-                  name="confirm_password"
-                  value={formData.confirm_password}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 dark:text-white"
-                  placeholder="Re-enter password"
-                  required
-                />
-              </div>
-            </div>
-          )}
-
-          {step === 2 && (
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1 dark:text-white">Full Name *</label>
-                <input
-                  type="text"
-                  name="name"
-                  value={formData.name}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 dark:text-white"
-                  placeholder="Juan Dela Cruz"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1 dark:text-white">Phone *</label>
-                <input
-                  type="text"
-                  name="phone"
-                  value={formData.phone}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 dark:text-white"
-                  placeholder="09XX XXX XXXX"
-                  required
-                />
-              </div>
-            </div>
-          )}
-
-          {step === 3 && (
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1 dark:text-white">Province *</label>
-                <select
-                  name="province"
-                  value={formData.province}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 dark:text-white"
-                  required
-                >
-                  <option value="">-- Select Province --</option>
-                  {provincesList.map((p) => (
-                    <option key={p}>{p}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1 dark:text-white">Municipality/City *</label>
-                <select
-                  name="municipality"
-                  value={formData.municipality}
-                  onChange={handleChange}
-                  disabled={!formData.province}
-                  className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 dark:text-white"
-                  required
-                >
-                  <option value="">-- Select Municipality --</option>
-                  {municipalities.map((m) => (
-                    <option key={m}>{m}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1 dark:text-white">Barangay *</label>
-                <select
-                  name="barangay"
-                  value={formData.barangay}
-                  onChange={handleChange}
-                  disabled={!formData.municipality}
-                  className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 dark:text-white"
-                  required
-                >
-                  <option value="">-- Select Barangay --</option>
-                  {barangayList.map((b) => (
-                    <option key={b}>{b}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1 dark:text-white">Purok / Street</label>
-                <input
-                  type="text"
-                  name="purok"
-                  value={formData.purok}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700 dark:text-white"
-                  placeholder="e.g., Purok 3"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1 dark:text-white">Landmark (optional)</label>
-                <input
-                  type="text"
-                  name="landmark"
-                  value={formData.landmark}
-                  onChange={handleChange}
-                  className="w-full px-4 py-2 rounded-lg border dark:bg-gray-700 dark:text-white"
-                  placeholder="Near Barangay Hall"
-                />
-              </div>
-            </div>
-          )}
-
-          <div className="flex gap-2 mt-6">
-            {step > 1 && (
-              <button
-                type="button"
-                onClick={() => setStep(step - 1)}
-                className="bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-white px-4 py-3 rounded-lg hover:bg-gray-400"
-              >
-                ← Back
-              </button>
-            )}
-            {step < 3 ? (
-              <button
-                type="button"
-                onClick={nextStep}
-                className="flex-1 bg-green-600 text-white py-3 rounded-lg hover:bg-green-700 font-medium"
-              >
-                Next →
-              </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={loading}
-                className="flex-1 bg-green-600 text-white py-3 rounded-lg hover:bg-green-700 font-medium disabled:opacity-50"
-              >
-                {loading ? 'Registering...' : '🎉 Create Account'}
-              </button>
-            )}
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 lg:grid lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+      <aside className="relative hidden flex-col justify-between bg-emerald-950 p-12 text-white lg:flex">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500 text-white">
+            <Icon name="egg" className="h-5 w-5" strokeWidth={2} />
+          </span>
+          <div className="leading-tight">
+            <p className="text-lg font-bold tracking-tight">EggTrack</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-300">Poultry Ops</p>
           </div>
-        </form>
-
-        <div className="mt-6 text-center text-sm text-gray-600 dark:text-gray-400">
-          Already have an account?{' '}
-          <Link to="/login" className="text-green-600 dark:text-green-400 font-medium hover:underline">
-            Sign in
-          </Link>
         </div>
-      </div>
+
+        <div className="max-w-sm">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">Buyer account</p>
+          <h1 className="mt-4 text-4xl font-bold leading-tight tracking-tight">
+            Fresh eggs, delivered to your doorstep.
+          </h1>
+          <p className="mt-4 text-sm leading-relaxed text-emerald-100/80">
+            Create an account to place orders, track deliveries, and receive updates from the farm.
+          </p>
+          <div className="mt-8 space-y-3 text-sm text-emerald-50/90">
+            {[
+              ['inventory', 'Live stock by egg size and grade'],
+              ['wallet', 'Transparent pricing per piece or tray'],
+              ['truck', 'Delivery updates and proof of delivery'],
+            ].map(([icon, label]) => (
+              <div key={label} className="flex items-center gap-3">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10">
+                  <Icon name={icon as 'inventory'} className="h-4 w-4" />
+                </span>
+                {label}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <p className="text-xs text-emerald-200/60">Corazon, San Miguel, Bohol</p>
+      </aside>
+
+      <main className="flex min-h-screen items-center justify-center p-6 lg:p-12">
+        <div className="w-full max-w-lg">
+          <div className="mb-8 lg:hidden">
+            <Brand />
+          </div>
+
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Create buyer account</h2>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Complete the three steps below to get started.
+          </p>
+
+          <div className="mt-7 flex items-center">
+            {STEPS.map((label, index) => {
+              const number = index + 1;
+              const active = step === number;
+              const done = step > number;
+              return (
+                <div key={label} className="flex flex-1 items-center last:flex-none">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
+                        done
+                          ? 'bg-emerald-600 text-white'
+                          : active
+                            ? 'bg-emerald-50 text-emerald-700 ring-2 ring-emerald-500 dark:bg-emerald-950 dark:text-emerald-300'
+                            : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                      }`}
+                    >
+                      {done ? <Icon name="check" className="h-3.5 w-3.5" /> : number}
+                    </span>
+                    <span
+                      className={`text-xs font-medium ${
+                        active || done
+                          ? 'text-slate-900 dark:text-white'
+                          : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {label}
+                    </span>
+                  </div>
+                  {index < STEPS.length - 1 && (
+                    <span
+                      className={`mx-3 h-px flex-1 ${
+                        done ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-slate-700'
+                      }`}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <form onSubmit={handleSubmit} className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            {step === 1 && (
+              <div className="space-y-4">
+                <Field label="Username" required>
+                  <Input
+                    type="text"
+                    name="username"
+                    value={formData.username}
+                    onChange={handleChange}
+                    placeholder="Choose a username"
+                    autoComplete="username"
+                    required
+                  />
+                </Field>
+                <Field label="Email" required>
+                  <Input
+                    type="email"
+                    name="email"
+                    value={formData.email}
+                    onChange={handleChange}
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                    required
+                  />
+                </Field>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Field label="Password" required>
+                    <Input
+                      type="password"
+                      name="password"
+                      value={formData.password}
+                      onChange={handleChange}
+                      placeholder="Min. 6 characters"
+                      autoComplete="new-password"
+                      required
+                    />
+                  </Field>
+                  <Field label="Confirm password" required>
+                    <Input
+                      type="password"
+                      name="confirm_password"
+                      value={formData.confirm_password}
+                      onChange={handleChange}
+                      placeholder="Re-enter password"
+                      autoComplete="new-password"
+                      required
+                    />
+                  </Field>
+                </div>
+              </div>
+            )}
+
+            {step === 2 && (
+              <div className="space-y-4">
+                <Field label="Full name" required>
+                  <Input
+                    type="text"
+                    name="name"
+                    value={formData.name}
+                    onChange={handleChange}
+                    placeholder="Juan Dela Cruz"
+                    autoComplete="name"
+                    required
+                  />
+                </Field>
+                <Field label="Phone number" required>
+                  <Input
+                    type="tel"
+                    name="phone"
+                    value={formData.phone}
+                    onChange={handleChange}
+                    placeholder="09XX XXX XXXX"
+                    autoComplete="tel"
+                    required
+                  />
+                </Field>
+              </div>
+            )}
+
+            {step === 3 && (
+              <div className="space-y-4">
+                <Field label="Province" required>
+                  <Select name="province" value={formData.province} onChange={handleChange} required>
+                    <option value="">Select province</option>
+                    {provincesList.map((p) => (
+                      <option key={p}>{p}</option>
+                    ))}
+                  </Select>
+                </Field>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Field label="Municipality / City" required>
+                    <Select
+                      name="municipality"
+                      value={formData.municipality}
+                      onChange={handleChange}
+                      disabled={!formData.province}
+                      required
+                    >
+                      <option value="">Select municipality</option>
+                      {municipalities.map((m) => (
+                        <option key={m}>{m}</option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label="Barangay" required>
+                    <Select
+                      name="barangay"
+                      value={formData.barangay}
+                      onChange={handleChange}
+                      disabled={!formData.municipality}
+                      required
+                    >
+                      <option value="">Select barangay</option>
+                      {barangayList.map((b) => (
+                        <option key={b}>{b}</option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Field label="Purok / Street">
+                    <Input
+                      type="text"
+                      name="purok"
+                      value={formData.purok}
+                      onChange={handleChange}
+                      placeholder="e.g. Purok 3"
+                    />
+                  </Field>
+                  <Field label="Landmark" hint="Optional">
+                    <Input
+                      type="text"
+                      name="landmark"
+                      value={formData.landmark}
+                      onChange={handleChange}
+                      placeholder="Near barangay hall"
+                    />
+                  </Field>
+                </div>
+              </div>
+            )}
+
+            <div className="mt-6 flex gap-2">
+              {step > 1 && (
+                <Button type="button" variant="outline" size="lg" icon="arrowLeft" onClick={() => setStep(step - 1)}>
+                  Back
+                </Button>
+              )}
+              {step < 3 ? (
+                <Button type="button" size="lg" className="flex-1" onClick={nextStep}>
+                  Continue
+                  <Icon name="arrowRight" className="h-4 w-4" />
+                </Button>
+              ) : (
+                <Button type="submit" size="lg" disabled={loading} className="flex-1">
+                  {loading ? 'Creating account...' : 'Create account'}
+                </Button>
+              )}
+            </div>
+          </form>
+
+          <p className="mt-5 text-center text-sm text-slate-500 dark:text-slate-400">
+            Already have an account?{' '}
+            <Link to="/login" className="font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400">
+              Sign in
+            </Link>
+          </p>
+        </div>
+      </main>
     </div>
   );
 };

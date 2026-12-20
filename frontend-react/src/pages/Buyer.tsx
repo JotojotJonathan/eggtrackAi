@@ -21,6 +21,7 @@ import type { SizeStockOption } from '../components/SizeStockGrid';
 import StatusPill from '../components/StatusPill';
 import TrayQuantityInput from '../components/TrayQuantityInput';
 import type { TrayQuantityValue } from '../components/trayQuantity';
+import { Button, Card, EmptyState, Input, Modal, PageHeader, Select, Spinner, Textarea } from '../components/ui';
 import toast from 'react-hot-toast';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -420,23 +421,18 @@ const Buyer = () => {
   };
 
   if (loading) {
-    return (
-      <div className="py-8 text-center text-gray-500 dark:text-gray-400">
-        Loading...
-      </div>
-    );
+    return <Spinner label="Loading your dashboard..." />;
   }
 
   if (!buyerProfile) {
     return (
-      <div className="mx-auto max-w-lg py-8 text-center">
-        <p className="text-lg text-gray-600 dark:text-gray-300">
-          Buyer profile not found.
-        </p>
-        <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-          Please register first to place orders.
-        </p>
-      </div>
+      <Card className="mx-auto max-w-lg">
+        <EmptyState
+          icon="buyers"
+          title="Buyer profile not found"
+          description="Please register first to place orders."
+        />
+      </Card>
     );
   }
 
@@ -446,41 +442,41 @@ const Buyer = () => {
   };
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:gap-6 xl:grid-cols-3">
-      <div className="rounded-xl bg-white p-4 shadow dark:bg-gray-800 lg:p-6 xl:col-span-2">
-        <h2 className="text-xl font-bold text-gray-900 dark:text-white lg:text-2xl">
-          Place an Order
+    <div>
+      <PageHeader
+        title="Order eggs"
+        description="Choose a size, quantity, and delivery date based on live stock."
+        icon="orders"
+      />
+
+      <div className="grid grid-cols-1 gap-4 lg:gap-6 xl:grid-cols-3">
+      <Card className="p-4 lg:p-6 xl:col-span-2">
+        <h2 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-white">
+          Place an order
         </h2>
 
-        <div className="mt-4 rounded-lg border-l-4 border-green-500 bg-green-50 p-4 dark:bg-green-900/30">
-          <p className="mb-1 text-xs text-gray-500 dark:text-gray-400">
-            Delivering to:
+        <div className="mt-4 rounded-xl border border-emerald-200 border-l-4 border-l-emerald-500 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/40">
+          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
+            Delivering to
           </p>
-          <p className="font-bold text-gray-800 dark:text-white">
+          <p className="font-semibold text-slate-900 dark:text-white">
             {buyerProfile.name}
           </p>
-          <p className="text-sm text-gray-600 dark:text-gray-300">
-            {buyerProfile.email}
-          </p>
-          <p className="text-sm text-gray-600 dark:text-gray-300">
-            {buyerProfile.phone}
-          </p>
-          <p className="text-sm text-gray-600 dark:text-gray-300">
-            {buyerProfile.full_address}
-          </p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">{buyerProfile.email}</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">{buyerProfile.phone}</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">{buyerProfile.full_address}</p>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                Egg Type *
+              <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Egg type <span className="text-red-500">*</span>
               </label>
-              <select
+              <Select
                 name="egg_type"
                 value={formData.egg_type}
                 onChange={handleEggTypeChange}
-                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/30 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
                 required
               >
                 {EGG_TYPES.map((type) => (
@@ -488,21 +484,21 @@ const Buyer = () => {
                     {type.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                Order Unit *
+              <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Order unit <span className="text-red-500">*</span>
               </label>
-              <div className="inline-flex w-full rounded-lg border border-gray-300 bg-gray-100 p-1 dark:border-gray-600 dark:bg-gray-700">
+              <div className="inline-flex w-full rounded-lg border border-slate-300 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800">
                 <button
                   type="button"
                   onClick={() => handleUnitChange(false)}
                   className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition ${
                     !formData.is_tray
-                      ? 'bg-white text-green-700 shadow dark:bg-gray-800 dark:text-green-300'
-                      : 'text-gray-600 dark:text-gray-300'
+                      ? 'bg-white text-emerald-700 shadow-sm dark:bg-slate-900 dark:text-emerald-300'
+                      : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   Per piece
@@ -512,8 +508,8 @@ const Buyer = () => {
                   onClick={() => handleUnitChange(true)}
                   className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition ${
                     formData.is_tray
-                      ? 'bg-white text-green-700 shadow dark:bg-gray-800 dark:text-green-300'
-                      : 'text-gray-600 dark:text-gray-300'
+                      ? 'bg-white text-emerald-700 shadow-sm dark:bg-slate-900 dark:text-emerald-300'
+                      : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   Per tray (30)
@@ -524,10 +520,10 @@ const Buyer = () => {
 
           <div className="mt-5">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                Egg Size *
+              <label className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                Egg size <span className="text-red-500">*</span>
               </label>
-              <p className="text-xs text-gray-500 dark:text-gray-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Out-of-stock sizes are disabled.
               </p>
             </div>
@@ -540,11 +536,11 @@ const Buyer = () => {
             />
           </div>
 
-          <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm dark:border-gray-700 dark:bg-gray-700/50">
-            <p className="font-medium text-gray-800 dark:text-white">
+          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-800/50">
+            <p className="font-medium text-slate-800 dark:text-white">
               Available stock for {formData.egg_size} · {formData.egg_type}
             </p>
-            <p className="mt-1 text-gray-600 dark:text-gray-300">
+            <p className="mt-1 text-slate-600 dark:text-slate-300">
               {selectedStock} eggs · {formatTrays(selectedStock)} trays
             </p>
             {selectedUnavailable && (
@@ -556,67 +552,39 @@ const Buyer = () => {
             )}
           </div>
 
-          <div className="mt-4 rounded-lg border border-yellow-200 bg-yellow-50 p-3 text-sm dark:border-yellow-700 dark:bg-yellow-900/30">
-            <p className="font-medium text-yellow-800 dark:text-yellow-200">
-              Current price
-            </p>
-            <p className="text-yellow-700 dark:text-yellow-300">
-              <strong>{formData.egg_size}</strong> ·{' '}
-              <strong>{formData.egg_type}</strong> ·{' '}
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40">
+            <p className="font-medium text-amber-800 dark:text-amber-200">Current price</p>
+            <p className="text-amber-700 dark:text-amber-300">
+              <strong>{formData.egg_size}</strong> · <strong>{formData.egg_type}</strong> ·{' '}
               {selectedPrice
-                ? `${formatCurrency(unitPrice)} / ${
-                    formData.is_tray ? 'tray' : 'piece'
-                  }`
+                ? `${formatCurrency(unitPrice)} / ${formData.is_tray ? 'tray' : 'piece'}`
                 : 'Price unavailable'}
             </p>
           </div>
 
           <details className="mt-4">
-            <summary className="cursor-pointer text-sm text-blue-600 hover:underline dark:text-blue-400">
+            <summary className="cursor-pointer text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400">
               View full price list
             </summary>
-            <div className="mt-2 overflow-x-auto">
-              <table className="w-full min-w-[520px] border text-xs">
-                <thead className="bg-gray-100 dark:bg-gray-700">
-                  <tr>
-                    <th className="border p-2 text-left dark:border-gray-600 dark:text-white">
-                      Size
-                    </th>
-                    <th className="border p-2 text-left dark:border-gray-600 dark:text-white">
-                      Good (₱/pc)
-                    </th>
-                    <th className="border p-2 text-left dark:border-gray-600 dark:text-white">
-                      Dirty (₱/pc)
-                    </th>
-                    <th className="border p-2 text-left dark:border-gray-600 dark:text-white">
-                      Good Tray
-                    </th>
-                    <th className="border p-2 text-left dark:border-gray-600 dark:text-white">
-                      Dirty Tray
-                    </th>
+            <div className="mt-2 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+              <table className="w-full min-w-[520px] text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                    <th className="p-2">Size</th>
+                    <th className="p-2">Good (₱/pc)</th>
+                    <th className="p-2">Dirty (₱/pc)</th>
+                    <th className="p-2">Good tray</th>
+                    <th className="p-2">Dirty tray</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {prices.map((price) => (
-                    <tr
-                      key={price.size}
-                      className="border-t dark:border-gray-600"
-                    >
-                      <td className="border p-2 font-medium dark:border-gray-600 dark:text-white">
-                        {price.size}
-                      </td>
-                      <td className="border p-2 dark:border-gray-600 dark:text-gray-300">
-                        {formatCurrency(price.good_mid)}
-                      </td>
-                      <td className="border p-2 dark:border-gray-600 dark:text-gray-300">
-                        {formatCurrency(price.dirty_mid)}
-                      </td>
-                      <td className="border p-2 dark:border-gray-600 dark:text-gray-300">
-                        {formatCurrency(price.good_tray)}
-                      </td>
-                      <td className="border p-2 dark:border-gray-600 dark:text-gray-300">
-                        {formatCurrency(price.dirty_tray)}
-                      </td>
+                    <tr key={price.size}>
+                      <td className="p-2 font-medium text-slate-900 dark:text-white">{price.size}</td>
+                      <td className="p-2 text-slate-600 dark:text-slate-300">{formatCurrency(price.good_mid)}</td>
+                      <td className="p-2 text-slate-600 dark:text-slate-300">{formatCurrency(price.dirty_mid)}</td>
+                      <td className="p-2 text-slate-600 dark:text-slate-300">{formatCurrency(price.good_tray)}</td>
+                      <td className="p-2 text-slate-600 dark:text-slate-300">{formatCurrency(price.dirty_tray)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -626,23 +594,22 @@ const Buyer = () => {
 
           <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                Delivery Date *
+              <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Delivery date <span className="text-red-500">*</span>
               </label>
-              <input
+              <Input
                 type="date"
                 name="delivery_date"
                 value={formData.delivery_date}
                 onChange={handleDeliveryDateChange}
-                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/30 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
                 required
                 min={getTodayISO()}
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                Quantity ({formData.is_tray ? 'trays' : 'pieces'}) *
+              <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Quantity ({formData.is_tray ? 'trays' : 'pieces'}) <span className="text-red-500">*</span>
               </label>
               <TrayQuantityInput
                 mode={formData.is_tray ? 'trays' : 'pieces'}
@@ -660,40 +627,40 @@ const Buyer = () => {
             </div>
 
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
                 Price per {formData.is_tray ? 'tray' : 'piece'}
               </label>
-              <div className="rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm font-medium text-gray-800 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
+              <div className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
                 {selectedPrice ? formatCurrency(unitPrice) : 'Unavailable'}
               </div>
             </div>
 
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                Total Amount
+              <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Total amount
               </label>
-              <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm font-bold text-green-700 dark:border-green-700 dark:bg-green-900/30 dark:text-green-300">
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
                 {formatCurrency(totalAmount)}
               </div>
             </div>
           </div>
 
           <div className="mt-4">
-            <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+            <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
               Notes (optional)
             </label>
-            <textarea
+            <Textarea
               name="notes"
               value={formData.notes}
               onChange={handleNotesChange}
               rows={2}
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/30 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
               placeholder="Any special instructions?"
             />
           </div>
 
-          <button
+          <Button
             type="submit"
+            size="lg"
             disabled={
               submitting ||
               !selectedPrice ||
@@ -702,206 +669,159 @@ const Buyer = () => {
               quantityExceedsStock ||
               !formData.delivery_date
             }
-            className="mt-4 w-full rounded-lg bg-blue-600 px-4 py-3 font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-4 w-full"
           >
-            {submitting ? 'Placing order...' : 'Place Order'}
-          </button>
+            {submitting ? 'Placing order...' : 'Place order'}
+          </Button>
         </form>
-      </div>
+      </Card>
 
-      <div className="max-h-[760px] overflow-y-auto rounded-xl bg-white p-4 shadow dark:bg-gray-800 lg:p-6">
-        <h3 className="text-lg font-bold text-gray-900 dark:text-white">
-          My Orders
-        </h3>
+      <Card className="max-h-[760px] overflow-y-auto p-4 lg:p-6">
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">My orders</h3>
         {myOrders.length === 0 ? (
-          <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
-            No orders yet
-          </p>
+          <EmptyState icon="orders" title="No orders yet" description="Your placed orders will appear here." />
         ) : (
           <div className="mt-3 space-y-3">
             {myOrders.map((order) => (
               <div
                 key={order.id}
-                className="rounded-lg border border-gray-200 p-3 transition hover:shadow dark:border-gray-700"
+                className="rounded-xl border border-slate-200 p-3 transition hover:border-emerald-300 hover:shadow-sm dark:border-slate-800 dark:hover:border-emerald-800"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="font-medium text-gray-900 dark:text-white">
+                  <span className="font-medium text-slate-900 dark:text-white">
                     {order.order_number || `#${order.id}`}
                   </span>
                   <StatusPill status={order.status} />
                 </div>
-                <div className="mt-1 text-sm text-gray-600 dark:text-gray-300">
-                  {order.quantity} {order.is_tray ? 'trays' : 'pcs'} ·{' '}
-                  {order.egg_size} · {order.egg_type}
+                <div className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                  {order.quantity} {order.is_tray ? 'trays' : 'pcs'} · {order.egg_size} · {order.egg_type}
                 </div>
-                <div className="text-sm font-medium text-gray-900 dark:text-white">
+                <div className="text-sm font-medium text-slate-900 dark:text-white">
                   {formatCurrency(order.total_amount)}
                 </div>
-                <div className="mb-2 text-xs text-gray-400 dark:text-gray-500">
+                <div className="mb-2 text-xs text-slate-400 dark:text-slate-500">
                   Delivery: {order.delivery_date}
                 </div>
-                <div className="flex flex-wrap items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedOrder(order)}
-                    className="rounded bg-gray-100 px-2 py-1 text-xs text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
-                  >
+                {order.status === 'CANCELLED' && order.cancellation_reason && (
+                  <p className="mb-2 rounded-lg bg-red-50 px-2 py-1 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                    Cancelled: {order.cancellation_reason}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button type="button" size="sm" variant="secondary" onClick={() => setSelectedOrder(order)}>
                     Details
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => downloadInvoice(order)}
-                    className="rounded bg-blue-100 px-2 py-1 text-xs text-blue-700 hover:bg-blue-200 dark:bg-blue-900/40 dark:text-blue-300 dark:hover:bg-blue-900/60"
-                  >
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => downloadInvoice(order)}>
                     Invoice
-                  </button>
+                  </Button>
                   <StatusPill status={order.payment_status} />
                 </div>
               </div>
             ))}
           </div>
         )}
+      </Card>
       </div>
 
       {selectedOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl dark:bg-gray-800">
-            <div className="flex items-start justify-between gap-2">
-              <h3 className="text-xl font-bold text-gray-900 dark:text-white">
-                {selectedOrder.order_number || `Order #${selectedOrder.id}`}
-              </h3>
-              <StatusPill status={selectedOrder.status} />
-            </div>
-
-            <div className="mt-4 space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span className="text-gray-500 dark:text-gray-400">
-                  Egg Size:
-                </span>
-                <span className="font-medium dark:text-white">
-                  {selectedOrder.egg_size}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500 dark:text-gray-400">
-                  Egg Type:
-                </span>
-                <span className="font-medium dark:text-white">
-                  {selectedOrder.egg_type}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500 dark:text-gray-400">
-                  Quantity:
-                </span>
-                <span className="dark:text-white">
-                  {selectedOrder.quantity}{' '}
-                  {selectedOrder.is_tray ? 'trays' : 'eggs'}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500 dark:text-gray-400">
-                  Total eggs:
-                </span>
-                <span className="dark:text-white">
-                  {selectedOrder.quantity_eggs} eggs ·{' '}
-                  {Number(selectedOrder.quantity_trays).toFixed(2)} trays
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500 dark:text-gray-400">Price:</span>
-                <span className="dark:text-white">
-                  {formatCurrency(selectedOrder.price_per_egg)} /{' '}
-                  {selectedOrder.is_tray ? 'tray' : 'egg'}
-                </span>
-              </div>
-              <div className="flex justify-between border-t border-gray-200 pt-2 font-bold dark:border-gray-700">
-                <span className="dark:text-white">Total:</span>
-                <span className="text-green-600 dark:text-green-400">
-                  {formatCurrency(selectedOrder.total_amount)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500 dark:text-gray-400">
-                  Paid:
-                </span>
-                <span className="dark:text-white">
-                  {formatCurrency(selectedOrder.amount_paid)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500 dark:text-gray-400">
-                  Balance:
-                </span>
-                <span className="dark:text-white">
-                  {formatCurrency(selectedOrder.balance)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500 dark:text-gray-400">
-                  Payment:
-                </span>
-                <StatusPill status={selectedOrder.payment_status} />
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500 dark:text-gray-400">
-                  Delivery Date:
-                </span>
-                <span className="dark:text-white">
-                  {selectedOrder.delivery_date}
-                </span>
-              </div>
-              {selectedOrder.notes && (
-                <div>
-                  <span className="text-gray-500 dark:text-gray-400">
-                    Notes:
-                  </span>
-                  <p className="mt-1 text-gray-700 dark:text-gray-300">
-                    {selectedOrder.notes}
-                  </p>
-                </div>
-              )}
-              {selectedOrder.payments && selectedOrder.payments.length > 0 && (
-                <div className="border-t border-gray-200 pt-2 dark:border-gray-700">
-                  <p className="mb-1 font-medium text-gray-700 dark:text-gray-300">
-                    Payments
-                  </p>
-                  <div className="space-y-1">
-                    {selectedOrder.payments.map((payment) => (
-                      <div
-                        key={payment.id}
-                        className="flex justify-between text-xs text-gray-600 dark:text-gray-400"
-                      >
-                        <span>
-                          {payment.method_display || payment.method} ·{' '}
-                          {payment.paid_at}
-                        </span>
-                        <span>{formatCurrency(payment.amount)}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="mt-6 flex gap-2">
-              <button
-                type="button"
-                onClick={() => downloadInvoice(selectedOrder)}
-                className="flex-1 rounded-lg bg-blue-600 py-2 font-medium text-white transition hover:bg-blue-700"
-              >
-                Invoice
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedOrder(null)}
-                className="rounded-lg bg-gray-300 px-4 py-2 text-gray-700 transition hover:bg-gray-400 dark:bg-gray-600 dark:text-white dark:hover:bg-gray-500"
-              >
+        <Modal
+          title={selectedOrder.order_number || `Order #${selectedOrder.id}`}
+          onClose={() => setSelectedOrder(null)}
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setSelectedOrder(null)}>
                 Close
-              </button>
-            </div>
+              </Button>
+              <Button icon="download" onClick={() => downloadInvoice(selectedOrder)}>
+                Invoice
+              </Button>
+            </>
+          }
+        >
+          <div className="mb-4">
+            <StatusPill status={selectedOrder.status} />
           </div>
-        </div>
+          {selectedOrder.status === 'CANCELLED' && selectedOrder.cancellation_reason && (
+            <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+              <span className="font-semibold">Cancellation reason:</span>{' '}
+              {selectedOrder.cancellation_reason}
+            </div>
+          )}
+          <div className="space-y-2 text-sm">
+            <div className="flex justify-between">
+              <span className="text-slate-500 dark:text-slate-400">Egg size</span>
+              <span className="font-medium text-slate-900 dark:text-white">{selectedOrder.egg_size}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500 dark:text-slate-400">Egg type</span>
+              <span className="font-medium text-slate-900 dark:text-white">{selectedOrder.egg_type}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500 dark:text-slate-400">Quantity</span>
+              <span className="text-slate-900 dark:text-white">
+                {selectedOrder.quantity} {selectedOrder.is_tray ? 'trays' : 'eggs'}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500 dark:text-slate-400">Total eggs</span>
+              <span className="text-slate-900 dark:text-white">
+                {selectedOrder.quantity_eggs} eggs · {Number(selectedOrder.quantity_trays).toFixed(2)} trays
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500 dark:text-slate-400">Price</span>
+              <span className="text-slate-900 dark:text-white">
+                {formatCurrency(selectedOrder.price_per_egg)} / {selectedOrder.is_tray ? 'tray' : 'egg'}
+              </span>
+            </div>
+            <div className="flex justify-between border-t border-slate-200 pt-2 font-bold dark:border-slate-800">
+              <span className="text-slate-900 dark:text-white">Total</span>
+              <span className="text-emerald-600 dark:text-emerald-400">
+                {formatCurrency(selectedOrder.total_amount)}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500 dark:text-slate-400">Paid</span>
+              <span className="text-slate-900 dark:text-white">{formatCurrency(selectedOrder.amount_paid)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500 dark:text-slate-400">Balance</span>
+              <span className="text-slate-900 dark:text-white">{formatCurrency(selectedOrder.balance)}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-slate-500 dark:text-slate-400">Payment</span>
+              <StatusPill status={selectedOrder.payment_status} />
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500 dark:text-slate-400">Delivery date</span>
+              <span className="text-slate-900 dark:text-white">{selectedOrder.delivery_date}</span>
+            </div>
+            {selectedOrder.notes && (
+              <div>
+                <span className="text-slate-500 dark:text-slate-400">Notes</span>
+                <p className="mt-1 text-slate-700 dark:text-slate-300">{selectedOrder.notes}</p>
+              </div>
+            )}
+            {selectedOrder.payments && selectedOrder.payments.length > 0 && (
+              <div className="border-t border-slate-200 pt-2 dark:border-slate-800">
+                <p className="mb-1 font-medium text-slate-700 dark:text-slate-300">Payments</p>
+                <div className="space-y-1">
+                  {selectedOrder.payments.map((payment) => (
+                    <div
+                      key={payment.id}
+                      className="flex justify-between text-xs text-slate-600 dark:text-slate-400"
+                    >
+                      <span>
+                        {payment.method_display || payment.method} · {payment.paid_at}
+                      </span>
+                      <span>{formatCurrency(payment.amount)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </Modal>
       )}
     </div>
   );

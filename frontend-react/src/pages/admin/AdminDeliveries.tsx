@@ -4,9 +4,11 @@ import {
   assignDeliveryStaff,
   getDeliveries,
   getDeliveryStaff,
+  resolveMediaUrl,
 } from '../../api/api';
 import type { Delivery, DeliveryStatus, StaffMember } from '../../api/api';
 import StatusPill from '../../components/StatusPill';
+import { Button, Card, EmptyState, Field, Modal, PageHeader, Select, Spinner } from '../../components/ui';
 import toast from 'react-hot-toast';
 
 const DELIVERY_STEPS: { key: DeliveryStatus; label: string }[] = [
@@ -29,13 +31,13 @@ const DeliveryTimeline = ({ status }: { status: DeliveryStatus }) => {
           failed && current
             ? 'bg-red-500'
             : complete
-              ? 'bg-green-500'
-              : 'bg-gray-300 dark:bg-gray-600';
+              ? 'bg-emerald-500'
+              : 'bg-slate-200 dark:bg-slate-700';
         const labelClass = complete
-          ? 'text-green-700 dark:text-green-400'
+          ? 'text-emerald-700 dark:text-emerald-400'
           : current
-            ? 'text-gray-700 dark:text-gray-200'
-            : 'text-gray-400 dark:text-gray-500';
+            ? 'text-slate-700 dark:text-slate-200'
+            : 'text-slate-400 dark:text-slate-500';
 
         return (
           <div key={step.key} className="flex items-center gap-1">
@@ -45,8 +47,8 @@ const DeliveryTimeline = ({ status }: { status: DeliveryStatus }) => {
               <span
                 className={`h-px w-3 ${
                   complete && !failed
-                    ? 'bg-green-500'
-                    : 'bg-gray-300 dark:bg-gray-600'
+                    ? 'bg-emerald-500'
+                    : 'bg-slate-200 dark:bg-slate-700'
                 }`}
               />
             )}
@@ -75,15 +77,6 @@ const getStatusProps = (status: DeliveryStatus) => {
   }
 };
 
-const getSignatureSrc = (delivery: Delivery) => {
-  if (delivery.signature_data) {
-    return delivery.signature_data.startsWith('data:image')
-      ? delivery.signature_data
-      : `data:image/png;base64,${delivery.signature_data}`;
-  }
-  return delivery.signature || null;
-};
-
 const getErrorMessage = (error: any) => {
   const data = error?.response?.data;
   if (data && typeof data === 'object') {
@@ -97,6 +90,12 @@ const formatDateTime = (value?: string | null) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 };
+
+const formatPeso = (value?: string | number | null) =>
+  `₱${Number(value || 0).toLocaleString('en-PH', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 
 const AdminDeliveries = () => {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
@@ -174,61 +173,40 @@ const AdminDeliveries = () => {
     }
   };
 
-  const signatureSrc = proofDelivery
-    ? getSignatureSrc(proofDelivery)
-    : null;
   const proofStatus = proofDelivery
     ? getStatusProps(proofDelivery.status)
     : null;
 
   return (
     <div>
-      <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white lg:text-3xl">
-          Delivery Management
-        </h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          {deliveries.length} deliveries
-        </p>
-      </div>
+      <PageHeader
+        title="Deliveries"
+        description={`${deliveries.length} deliveries · track status, assign staff, and review proof`}
+        icon="truck"
+      />
 
       {loading ? (
-        <div className="py-8 text-center text-gray-500 dark:text-gray-400">
-          Loading...
-        </div>
+        <Spinner label="Loading deliveries..." />
       ) : deliveries.length === 0 ? (
-        <div className="rounded-lg bg-white p-8 text-center text-gray-500 shadow dark:bg-gray-800 dark:text-gray-400">
-          No deliveries yet
-        </div>
+        <Card>
+          <EmptyState icon="truck" title="No deliveries yet" description="Deliveries are created when orders are approved." />
+        </Card>
       ) : (
-        <div className="overflow-x-auto rounded-lg bg-white shadow dark:bg-gray-800">
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
           <table className="w-full min-w-[1100px] text-sm">
-            <thead className="bg-gray-50 dark:bg-gray-900">
-              <tr>
-                <th className="px-3 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 lg:px-4">
-                  Order
-                </th>
-                <th className="px-3 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 lg:px-4">
-                  Buyer
-                </th>
-                <th className="px-3 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 lg:px-4">
-                  Home Address
-                </th>
-                <th className="px-3 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 lg:px-4">
-                  Timeline
-                </th>
-                <th className="px-3 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 lg:px-4">
-                  Status
-                </th>
-                <th className="px-3 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 lg:px-4">
-                  Staff
-                </th>
-                <th className="px-3 py-3 text-center font-semibold text-gray-600 dark:text-gray-300 lg:px-4">
-                  Actions
-                </th>
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                <th className="px-4 py-3">Order</th>
+                <th className="px-4 py-3">Buyer</th>
+                <th className="px-4 py-3">Home address</th>
+                <th className="px-4 py-3">Timeline</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Staff</th>
+                <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {deliveries.map((delivery) => {
                 const statusProps = getStatusProps(delivery.status);
                 const hasCoordinates = Boolean(
@@ -238,73 +216,75 @@ const AdminDeliveries = () => {
                 return (
                   <tr
                     key={delivery.id}
-                    className="border-t border-gray-100 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-700/50"
+                    className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
                   >
-                    <td className="px-3 py-3 lg:px-4">
-                      <p className="font-medium text-gray-900 dark:text-white">
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-slate-900 dark:text-white">
                         {delivery.order_number || `#${delivery.order}`}
                       </p>
-                      <p className="text-[10px] text-gray-400 dark:text-gray-500">
+                      <p className="text-xs text-slate-400 dark:text-slate-500">
                         {formatDateTime(delivery.delivery_date)}
                       </p>
                     </td>
-                    <td className="px-3 py-3 text-gray-700 dark:text-gray-300 lg:px-4">
+                    <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
                       {delivery.order_buyer || 'Unknown'}
                     </td>
-                    <td className="px-3 py-3 lg:px-4">
+                    <td className="px-4 py-3">
                       <span
-                        className="block max-w-[240px] truncate text-xs text-gray-600 dark:text-gray-400"
+                        className="block max-w-[240px] truncate text-xs text-slate-600 dark:text-slate-400"
                         title={delivery.order_address || ''}
                       >
                         {delivery.order_address || '-'}
                       </span>
                     </td>
-                    <td className="px-3 py-3 lg:px-4">
+                    <td className="px-4 py-3">
                       <DeliveryTimeline status={delivery.status} />
                     </td>
-                    <td className="px-3 py-3 lg:px-4">
+                    <td className="px-4 py-3">
                       <StatusPill
                         status={statusProps.status}
                         label={statusProps.label}
                       />
                     </td>
-                    <td className="px-3 py-3 lg:px-4">
+                    <td className="px-4 py-3">
                       {delivery.staff_name ? (
-                        <span className="rounded bg-blue-50 px-2 py-1 text-xs text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                        <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-600/20 dark:bg-blue-950 dark:text-blue-300">
                           {delivery.staff_name}
                         </span>
                       ) : (
-                        <span className="text-xs text-gray-400">
+                        <span className="text-xs text-slate-400">
                           Unassigned
                         </span>
                       )}
                     </td>
-                    <td className="px-3 py-3 lg:px-4">
-                      <div className="flex flex-wrap justify-center gap-1">
-                        <button
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        <Button
                           type="button"
+                          size="sm"
+                          variant="primary"
                           onClick={() => openAssignModal(delivery)}
-                          className="rounded bg-blue-600 px-2 py-1 text-xs text-white transition hover:bg-blue-700"
                         >
                           {delivery.staff_name ? 'Reassign' : 'Assign'}
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
+                          size="sm"
+                          variant="outline"
                           onClick={() => setProofDelivery(delivery)}
-                          className="rounded bg-gray-100 px-2 py-1 text-xs text-gray-700 transition hover:bg-gray-200 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
                         >
                           Proof
-                        </button>
+                        </Button>
                         {hasCoordinates ? (
                           <Link
                             to={`/admin/map?order=${delivery.order}`}
-                            className="rounded bg-green-100 px-2 py-1 text-xs text-green-700 transition hover:bg-green-200 dark:bg-green-900/40 dark:text-green-300 dark:hover:bg-green-900/60"
+                            className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                           >
                             Map
                           </Link>
                         ) : (
                           <span
-                            className="cursor-not-allowed rounded bg-gray-100 px-2 py-1 text-xs text-gray-400 dark:bg-gray-700 dark:text-gray-500"
+                            className="cursor-not-allowed rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-300 dark:border-slate-800 dark:text-slate-600"
                             title="Buyer location is not geocoded"
                           >
                             Map
@@ -317,166 +297,179 @@ const AdminDeliveries = () => {
               })}
             </tbody>
           </table>
-        </div>
+          </div>
+        </Card>
       )}
 
       {showAssignModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl dark:bg-gray-800">
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white">
-              Assign Delivery Staff
-            </h3>
-            <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
-              {selectedDelivery?.order_number || `#${selectedDelivery?.order}`}{' '}
-              · {selectedDelivery?.order_buyer}
-            </p>
-
-            <label className="mt-4 block text-sm font-medium text-gray-700 dark:text-gray-300">
-              Select Staff
-            </label>
-            <select
+        <Modal
+          title="Assign delivery staff"
+          description={`${selectedDelivery?.order_number || `#${selectedDelivery?.order}`} · ${selectedDelivery?.order_buyer || ''}`}
+          onClose={() => setShowAssignModal(false)}
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setShowAssignModal(false)}>
+                Cancel
+              </Button>
+              <Button onClick={handleAssign} icon="check">
+                Save
+              </Button>
+            </>
+          }
+        >
+          <Field label="Select staff">
+            <Select
               value={selectedStaff}
               onChange={(event) => setSelectedStaff(event.target.value)}
-              className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/30 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
             >
-              <option value="">— Unassigned —</option>
+              <option value="">- Unassigned -</option>
               {staffList.map((staff) => (
                 <option key={staff.id} value={staff.id}>
                   {staff.username} ({staff.email})
                 </option>
               ))}
-            </select>
-
-            <div className="mt-6 flex gap-2">
-              <button
-                type="button"
-                onClick={handleAssign}
-                className="flex-1 rounded-lg bg-green-600 py-2 font-medium text-white transition hover:bg-green-700"
-              >
-                Save
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowAssignModal(false)}
-                className="rounded-lg bg-gray-300 px-4 py-2 text-gray-700 transition hover:bg-gray-400 dark:bg-gray-600 dark:text-white dark:hover:bg-gray-500"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
+            </Select>
+          </Field>
+        </Modal>
       )}
 
       {proofDelivery && proofStatus && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl dark:bg-gray-800">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <h3 className="text-xl font-bold text-gray-900 dark:text-white">
-                  Proof of Delivery
-                </h3>
-                <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
-                  {proofDelivery.order_number || `#${proofDelivery.order}`} ·{' '}
-                  {proofDelivery.order_buyer}
-                </p>
-              </div>
-              <StatusPill
-                status={proofStatus.status}
-                label={proofStatus.label}
-                size="md"
-              />
-            </div>
-
-            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div>
-                <h4 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">
-                  Photo Proof
-                </h4>
-                {proofDelivery.photo_proof ? (
-                  <img
-                    src={proofDelivery.photo_proof}
-                    alt="Delivery proof"
-                    className="max-h-64 w-full rounded-lg border border-gray-200 bg-gray-50 object-contain dark:border-gray-700 dark:bg-gray-900"
-                  />
-                ) : (
-                  <div className="flex h-48 items-center justify-center rounded-lg border border-dashed border-gray-300 text-sm text-gray-400 dark:border-gray-600 dark:text-gray-500">
-                    No photo proof uploaded
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <h4 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">
-                  Signature
-                </h4>
-                {signatureSrc ? (
-                  <img
-                    src={signatureSrc}
-                    alt="Delivery signature"
-                    className="max-h-64 w-full rounded-lg border border-gray-200 bg-white object-contain dark:border-gray-700"
-                  />
-                ) : (
-                  <div className="flex h-48 items-center justify-center rounded-lg border border-dashed border-gray-300 text-sm text-gray-400 dark:border-gray-600 dark:text-gray-500">
-                    No signature uploaded
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="mt-4 grid grid-cols-1 gap-3 rounded-lg bg-gray-50 p-4 text-sm dark:bg-gray-700/60 sm:grid-cols-2">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                  Home Address
-                </p>
-                <p className="text-gray-700 dark:text-gray-300">
-                  {proofDelivery.order_address || '-'}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                  Delivered At
-                </p>
-                <p className="text-gray-700 dark:text-gray-300">
-                  {formatDateTime(proofDelivery.delivered_at)}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                  Failure Reason
-                </p>
-                <p className="text-gray-700 dark:text-gray-300">
-                  {proofDelivery.failure_reason || '-'}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                  Notes
-                </p>
-                <p className="text-gray-700 dark:text-gray-300">
-                  {proofDelivery.notes || '-'}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-6 flex flex-wrap gap-2">
+        <Modal
+          title="Proof of delivery"
+          description={`${proofDelivery.order_number || `#${proofDelivery.order}`} · ${proofDelivery.order_buyer || ''}`}
+          onClose={() => setProofDelivery(null)}
+          size="lg"
+          footer={
+            <>
               {proofDelivery.buyer_lat && proofDelivery.buyer_lng && (
                 <Link
                   to={`/admin/map?order=${proofDelivery.order}`}
-                  className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
+                  className="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-700"
                 >
-                  View on Map
+                  View on map
                 </Link>
               )}
-              <button
-                type="button"
-                onClick={() => setProofDelivery(null)}
-                className="rounded-lg bg-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-400 dark:bg-gray-600 dark:text-white dark:hover:bg-gray-500"
-              >
+              <Button variant="outline" onClick={() => setProofDelivery(null)}>
                 Close
-              </button>
+              </Button>
+            </>
+          }
+        >
+          <div className="mb-4">
+            <StatusPill status={proofStatus.status} label={proofStatus.label} size="md" />
+          </div>
+
+          <div>
+            <h4 className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
+              Image Proof
+            </h4>
+            {proofDelivery.photo_proof ? (
+              <img
+                src={resolveMediaUrl(proofDelivery.photo_proof)}
+                alt="Delivery proof"
+                className="max-h-72 w-full rounded-xl border border-slate-200 bg-slate-50 object-contain dark:border-slate-700 dark:bg-slate-950"
+              />
+            ) : (
+              <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-slate-300 text-sm text-slate-400 dark:border-slate-700 dark:text-slate-500">
+                No photo proof uploaded
+              </div>
+            )}
+          </div>
+
+          <div className="mt-4 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                Payment Method
+              </h4>
+              <StatusPill status={proofDelivery.order_payment_status || 'UNPAID'} />
+            </div>
+            <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Total amount
+                </p>
+                <p className="mt-0.5 font-medium text-slate-800 dark:text-slate-200">
+                  {formatPeso(proofDelivery.order_total_amount)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Amount paid
+                </p>
+                <p className="mt-0.5 font-medium text-slate-800 dark:text-slate-200">
+                  {formatPeso(proofDelivery.order_amount_paid)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Partial amount
+                </p>
+                <p className="mt-0.5 font-medium text-slate-800 dark:text-slate-200">
+                  {formatPeso(proofDelivery.order_balance)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Payment method
+                </p>
+                <p className="mt-0.5 font-medium text-slate-800 dark:text-slate-200">
+                  {proofDelivery.order_payment_method || 'COD'}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Reference number
+                </p>
+                <p className="mt-0.5 font-medium text-slate-800 dark:text-slate-200">
+                  {proofDelivery.order_payment_reference || '-'}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Payment status
+                </p>
+                <p className="mt-0.5 font-medium text-slate-800 dark:text-slate-200">
+                  {proofDelivery.order_payment_status || 'UNPAID'}
+                </p>
+              </div>
             </div>
           </div>
-        </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-800/60 sm:grid-cols-2">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                Home address
+              </p>
+              <p className="mt-0.5 text-slate-700 dark:text-slate-300">
+                {proofDelivery.order_address || '-'}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                Delivered at
+              </p>
+              <p className="mt-0.5 text-slate-700 dark:text-slate-300">
+                {formatDateTime(proofDelivery.delivered_at)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                Failure reason
+              </p>
+              <p className="mt-0.5 text-slate-700 dark:text-slate-300">
+                {proofDelivery.failure_reason || '-'}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                Notes
+              </p>
+              <p className="mt-0.5 text-slate-700 dark:text-slate-300">
+                {proofDelivery.notes || '-'}
+              </p>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   );

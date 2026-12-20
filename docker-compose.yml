@@ -7,6 +7,7 @@ networks:
 volumes:
   db_data:
   static_data:
+  media_data:
 
 services:
 
@@ -49,6 +50,7 @@ services:
       - DB_PORT=${DB_PORT}
     volumes:
       - static_data:/app/static
+      - media_data:/app/media
 
   # Frontend (Nginx serving React)
   frontend:

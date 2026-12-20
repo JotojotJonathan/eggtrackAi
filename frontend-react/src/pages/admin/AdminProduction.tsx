@@ -3,6 +3,7 @@ import { getInventory, getProductions } from '../../api/api';
 import type { EggSize, Production } from '../../api/api';
 import ExportButton from '../../components/ExportButton';
 import StatusPill from '../../components/StatusPill';
+import { Button, Card, EmptyState, Input, PageHeader, Select, Spinner } from '../../components/ui';
 import { EXPORT_URLS } from '../../api/api';
 import toast from 'react-hot-toast';
 
@@ -38,10 +39,20 @@ const formatTrays = (value: number) => {
 const AdminProduction = () => {
   const [records, setRecords] = useState<Production[]>([]);
   const [inventoryTrays, setInventoryTrays] = useState(0);
+  const [inventorySold, setInventorySold] = useState(0);
+  const [currentYear, setCurrentYear] = useState(() => new Date().getFullYear());
   const [loading, setLoading] = useState(true);
   const [filterYear, setFilterYear] = useState('');
   const [filterMonth, setFilterMonth] = useState('');
   const [filterDate, setFilterDate] = useState('');
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setCurrentYear(new Date().getFullYear());
+    }, 60_000);
+
+    return () => window.clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -61,8 +72,14 @@ const AdminProduction = () => {
       }
 
       if (inventoryResult.status === 'fulfilled') {
-        setInventoryTrays(
-          Number(inventoryResult.value.data.trays_available) || 0
+        const inventory = inventoryResult.value.data;
+        setInventoryTrays(Number(inventory.trays_available) || 0);
+        setInventorySold(
+          Number(inventory.sold) ||
+            (inventory.by_size || []).reduce(
+              (sum, row) => sum + Number(row.sold_eggs || 0),
+              0
+            )
         );
       }
 
@@ -92,7 +109,7 @@ const AdminProduction = () => {
       records.filter((record) => {
         const date = record.date || '';
         if (filterDate && date !== filterDate) return false;
-        if (filterYear && !date.startsWith(filterYear)) return false;
+        if (filterYear && date && !date.startsWith(filterYear)) return false;
         if (filterMonth && date.slice(5, 7) !== filterMonth.padStart(2, '0')) {
           return false;
         }
@@ -134,112 +151,80 @@ const AdminProduction = () => {
 
   return (
     <div>
-      <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white lg:text-3xl">
-          All Production Records
-        </h1>
-        <ExportButton url={EXPORT_URLS.production} filename="production.csv" />
-      </div>
+      <PageHeader
+        title="Production records"
+        description="Daily egg harvest per batch with size breakdown."
+        icon="egg"
+        actions={<ExportButton url={EXPORT_URLS.production} filename="production.csv" />}
+      />
 
-      <div className="mb-4 grid grid-cols-1 gap-3 rounded-lg bg-white p-4 shadow dark:bg-gray-800 sm:grid-cols-2 lg:grid-cols-4">
-        <div>
-          <label className="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400">
-            Year
-          </label>
-          <select
+      <Card className="mb-4 p-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Select
             value={filterYear}
             onChange={(event) => setFilterYear(event.target.value)}
-            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/30 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+            aria-label="Filter by year"
           >
-            <option value="">All Years</option>
+            <option value="">All years</option>
             {years.map((year) => (
               <option key={year} value={year}>
                 {year}
               </option>
             ))}
-          </select>
-        </div>
+          </Select>
 
-        <div>
-          <label className="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400">
-            Month
-          </label>
-          <select
+          <Select
             value={filterMonth}
             onChange={(event) => setFilterMonth(event.target.value)}
-            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/30 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+            aria-label="Filter by month"
           >
-            <option value="">All Months</option>
+            <option value="">All months</option>
             {MONTHS.map((month, index) => (
               <option key={month} value={String(index + 1)}>
                 {month}
               </option>
             ))}
-          </select>
-        </div>
+          </Select>
 
-        <div>
-          <label className="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400">
-            Date
-          </label>
-          <input
+          <Input
             type="date"
             value={filterDate}
             onChange={(event) => setFilterDate(event.target.value)}
-            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/30 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+            aria-label="Filter by date"
           />
-        </div>
 
-        <div className="flex items-end">
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="w-full rounded-lg bg-gray-200 px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
-          >
-            Clear Filters
-          </button>
+          <Button type="button" variant="secondary" onClick={clearFilters}>
+            Clear filters
+          </Button>
         </div>
-      </div>
+      </Card>
 
       {loading ? (
-        <div className="py-8 text-center text-gray-500 dark:text-gray-400">
-          Loading records...
-        </div>
+        <Spinner label="Loading records..." />
       ) : records.length === 0 ? (
-        <div className="rounded-lg bg-white p-8 text-center text-gray-500 shadow dark:bg-gray-800 dark:text-gray-400">
-          No production records yet
-        </div>
+        <Card>
+          <EmptyState icon="egg" title="No production records" description="Production records will appear here once added." />
+        </Card>
       ) : (
-        <div className="overflow-x-auto rounded-lg bg-white shadow dark:bg-gray-800">
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm">
-            <thead className="bg-gray-50 dark:bg-gray-900">
-              <tr>
-                <th className="px-3 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 lg:px-4">
-                  Date
-                </th>
-                <th className="px-3 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 lg:px-4">
-                  Batch Name
-                </th>
-                <th className="px-3 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 lg:px-4">
-                  Egg Size
-                </th>
-                <th className="px-3 py-3 text-right font-semibold text-gray-600 dark:text-gray-300 lg:px-4">
-                  Broken
-                </th>
-                <th className="px-3 py-3 text-right font-semibold text-gray-600 dark:text-gray-300 lg:px-4">
-                  Total
-                </th>
-                <th className="px-3 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 lg:px-4">
-                  Status
-                </th>
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                <th className="px-4 py-3">Date</th>
+                <th className="px-4 py-3">Batch name</th>
+                <th className="px-4 py-3">Egg size</th>
+                <th className="px-4 py-3 text-right">Broken</th>
+                <th className="px-4 py-3 text-right">Total</th>
+                <th className="px-4 py-3">Status</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {filteredRecords.length === 0 ? (
                 <tr>
                   <td
                     colSpan={6}
-                    className="px-4 py-8 text-center text-gray-500 dark:text-gray-400"
+                    className="px-4 py-8 text-center text-slate-500 dark:text-slate-400"
                   >
                     No production records match your filters
                   </td>
@@ -252,17 +237,17 @@ const AdminProduction = () => {
                   return (
                     <tr
                       key={record.id}
-                      className="border-t border-gray-100 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-700/50"
+                      className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
                     >
-                      <td className="whitespace-nowrap px-3 py-3 text-gray-700 dark:text-gray-300 lg:px-4">
+                      <td className="whitespace-nowrap px-4 py-3 text-slate-700 dark:text-slate-300">
                         {record.date}
                       </td>
-                      <td className="px-3 py-3 text-xs text-gray-600 dark:text-gray-400 lg:px-4">
+                      <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-400">
                         {record.batch_name || 'Main'}
                       </td>
-                      <td className="px-3 py-3 lg:px-4">
+                      <td className="px-4 py-3">
                         {breakdown.length === 0 ? (
-                          <span className="text-xs text-gray-400 dark:text-gray-500">
+                          <span className="text-xs text-slate-400 dark:text-slate-500">
                             No size breakdown
                           </span>
                         ) : (
@@ -271,7 +256,7 @@ const AdminProduction = () => {
                               <span
                                 key={size.value}
                                 title={`${size.label}: ${size.count} eggs`}
-                                className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-700 dark:bg-gray-700 dark:text-gray-200"
+                                className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200"
                               >
                                 {size.shortLabel}: {size.count}
                               </span>
@@ -279,13 +264,13 @@ const AdminProduction = () => {
                           </div>
                         )}
                       </td>
-                      <td className="px-3 py-3 text-right text-red-600 dark:text-red-400 lg:px-4">
+                      <td className="px-4 py-3 text-right text-red-600 dark:text-red-400">
                         {record.broken_eggs}
                       </td>
-                      <td className="px-3 py-3 text-right font-semibold text-gray-900 dark:text-white lg:px-4">
+                      <td className="px-4 py-3 text-right font-semibold text-slate-900 dark:text-white">
                         {record.total_eggs}
                       </td>
-                      <td className="px-3 py-3 lg:px-4">
+                      <td className="px-4 py-3">
                         <StatusPill
                           status={isDone ? 'DONE' : 'NEED'}
                           label={isDone ? 'Done' : 'Need'}
@@ -296,33 +281,49 @@ const AdminProduction = () => {
                 })
               )}
             </tbody>
-            <tfoot className="bg-gray-50 dark:bg-gray-900">
+            <tfoot className="border-t border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/50">
               <tr>
                 <td
                   colSpan={5}
-                  className="px-3 py-2 text-right text-xs font-semibold text-gray-600 dark:text-gray-300 lg:px-4"
+                  className="px-4 py-2.5 text-right text-xs font-semibold text-slate-600 dark:text-slate-300"
                 >
-                  Total Trays &amp; Pieces
+                  Total trays &amp; pieces
                 </td>
-                <td className="px-3 py-2 text-xs font-semibold text-gray-900 dark:text-white lg:px-4">
+                <td className="px-4 py-2.5 text-xs font-semibold text-slate-900 dark:text-white">
                   {summary.trays} trays + {summary.pieces} pcs
                 </td>
               </tr>
               <tr>
                 <td
                   colSpan={5}
-                  className="px-3 py-2 text-right text-xs font-semibold text-gray-600 dark:text-gray-300 lg:px-4"
+                  className="px-4 py-2.5 text-right text-xs font-semibold text-slate-600 dark:text-slate-300"
                 >
-                  Total Trays Available
+                  Total trays available
                 </td>
-                <td className="px-3 py-2 text-xs font-semibold text-green-700 dark:text-green-400 lg:px-4">
+                <td className="px-4 py-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                   {formatTrays(inventoryTrays)} trays
+                </td>
+              </tr>
+              <tr>
+                <td
+                  colSpan={5}
+                  className="px-4 py-2.5 text-right text-xs font-semibold text-slate-600 dark:text-slate-300"
+                >
+                  Total eggs sold
+                </td>
+                <td className="px-4 py-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  {inventorySold} eggs
                 </td>
               </tr>
             </tfoot>
           </table>
-        </div>
+          </div>
+        </Card>
       )}
+
+      <div className="mt-6 text-center text-xs text-slate-400 dark:text-slate-500">
+        © {currentYear} EggTrack AI. All rights reserved.
+      </div>
     </div>
   );
 };

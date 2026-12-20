@@ -21,6 +21,7 @@ import {
   trayQuantityToEggs,
 } from '../components/trayQuantity';
 import type { TrayQuantityValue } from '../components/trayQuantity';
+import { Button, Card, EmptyState, Input, Textarea } from '../components/ui';
 import toast from 'react-hot-toast';
 
 const SIZES: { value: EggSize; label: string; shortLabel: string }[] = [
@@ -41,8 +42,8 @@ const GRADES: {
   {
     value: 'GOOD',
     label: 'Good',
-    accent: 'text-green-700 dark:text-green-400',
-    dot: 'bg-green-500',
+    accent: 'text-emerald-700 dark:text-emerald-400',
+    dot: 'bg-emerald-500',
   },
   {
     value: 'DIRTY',
@@ -304,27 +305,24 @@ const Worker = () => {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const inputClass =
-    'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/30 dark:border-gray-600 dark:bg-gray-700 dark:text-white';
-
   return (
     <div className="grid grid-cols-1 gap-4 lg:gap-6 xl:grid-cols-3">
-      <div className="rounded-xl bg-white p-4 shadow dark:bg-gray-800 lg:p-6 xl:col-span-2">
+      <Card className="p-4 lg:p-6 xl:col-span-2">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white lg:text-2xl">
-              {editingId ? 'Edit Production Record' : "Record Today's Production"}
+            <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white lg:text-2xl">
+              {editingId ? 'Edit production record' : "Record today's production"}
             </h2>
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               Enter counts per size and grade. Totals are calculated automatically.
             </p>
           </div>
           {totals.total > 0 && (
-            <div className="rounded-lg bg-green-50 px-3 py-2 text-right dark:bg-green-900/30">
-              <p className="text-lg font-bold text-green-700 dark:text-green-300">
+            <div className="rounded-xl bg-emerald-50 px-3 py-2 text-right dark:bg-emerald-950">
+              <p className="text-lg font-bold text-emerald-700 dark:text-emerald-300">
                 {totals.total}
               </p>
-              <p className="text-[11px] text-green-700 dark:text-green-400">
+              <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
                 eggs · {formatTrays(totals.total)} trays
               </p>
             </div>
@@ -332,13 +330,13 @@ const Worker = () => {
         </div>
 
         {editingId && (
-          <div className="mt-4 rounded-lg border-l-4 border-yellow-500 bg-yellow-50 p-3 text-sm text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-200">
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
             Editing record #{editingId}. Click Cancel to stop editing.
           </div>
         )}
 
         {editingLegacy && (
-          <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
+          <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
             This record has no per-size breakdown. Enter size counts below to
             replace the old totals when you save.
           </div>
@@ -347,36 +345,34 @@ const Worker = () => {
         <form onSubmit={handleSubmit} className="mt-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                Date *
+              <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Date <span className="text-red-500">*</span>
               </label>
-              <input
+              <Input
                 type="date"
                 name="date"
                 value={formData.date}
                 onChange={handleChange}
-                className={inputClass}
                 required
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                Hen House / Batch
+              <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                Hen house / batch
               </label>
-              <input
+              <Input
                 type="text"
                 name="batch_name"
                 value={formData.batch_name}
                 onChange={handleChange}
                 placeholder="e.g., Hen House A"
-                className={inputClass}
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
                 Man-hours
               </label>
-              <input
+              <Input
                 type="number"
                 name="man_hours"
                 value={formData.man_hours}
@@ -384,7 +380,6 @@ const Worker = () => {
                 min={0}
                 step={0.25}
                 placeholder="0"
-                className={inputClass}
               />
             </div>
           </div>
@@ -392,14 +387,14 @@ const Worker = () => {
           <div className="mt-6">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <h3 className="text-base font-semibold text-gray-900 dark:text-white">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                   Egg counts by size and grade
                 </h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Enter whole trays and loose pieces. 30 eggs per tray.
                 </p>
               </div>
-              <p className="text-xs font-medium text-gray-600 dark:text-gray-300">
+              <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
                 Total: {totals.total} eggs · {formatTrays(totals.total)} trays
               </p>
             </div>
@@ -408,23 +403,23 @@ const Worker = () => {
               {SIZES.map((size) => (
                 <div
                   key={size.value}
-                  className="rounded-xl border border-gray-200 p-3 dark:border-gray-700"
+                  className="rounded-xl border border-slate-200 p-3 dark:border-slate-800"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-green-100 text-xs font-bold text-green-700 dark:bg-green-900/40 dark:text-green-300">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                         {size.shortLabel}
                       </span>
                       <div>
-                        <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-white">
                           {size.label}
                         </p>
-                        <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
                           Size {size.shortLabel}
                         </p>
                       </div>
                     </div>
-                    <p className="text-xs font-medium text-gray-600 dark:text-gray-300">
+                    <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
                       {rowTotals[size.value] || 0} eggs ·{' '}
                       {formatTrays(rowTotals[size.value] || 0)} trays
                     </p>
@@ -461,23 +456,23 @@ const Worker = () => {
           </div>
 
           <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-700/60">
-              <p className="text-[11px] uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+              <p className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 Total eggs
               </p>
-              <p className="text-xl font-bold text-gray-900 dark:text-white">
+              <p className="text-xl font-bold text-slate-900 dark:text-white">
                 {totals.total}
               </p>
             </div>
-            <div className="rounded-lg bg-green-50 p-3 dark:bg-green-900/30">
-              <p className="text-[11px] uppercase tracking-wide text-green-700 dark:text-green-400">
+            <div className="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950/60">
+              <p className="text-[11px] uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
                 Good
               </p>
-              <p className="text-xl font-bold text-green-700 dark:text-green-300">
+              <p className="text-xl font-bold text-emerald-700 dark:text-emerald-300">
                 {totals.good}
               </p>
             </div>
-            <div className="rounded-lg bg-amber-50 p-3 dark:bg-amber-900/30">
+            <div className="rounded-xl bg-amber-50 p-3 dark:bg-amber-950/60">
               <p className="text-[11px] uppercase tracking-wide text-amber-700 dark:text-amber-400">
                 Dirty
               </p>
@@ -485,7 +480,7 @@ const Worker = () => {
                 {totals.dirty}
               </p>
             </div>
-            <div className="rounded-lg bg-red-50 p-3 dark:bg-red-900/30">
+            <div className="rounded-xl bg-red-50 p-3 dark:bg-red-950/60">
               <p className="text-[11px] uppercase tracking-wide text-red-700 dark:text-red-400">
                 Broken
               </p>
@@ -496,73 +491,69 @@ const Worker = () => {
           </div>
 
           <div className="mt-4">
-            <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+            <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
               Notes (optional)
             </label>
-            <textarea
+            <Textarea
               name="notes"
               value={formData.notes}
               onChange={handleChange}
               rows={2}
-              className={inputClass}
               placeholder="Any observations for this batch?"
             />
           </div>
 
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <button
+            <Button
               type="submit"
+              size="lg"
               disabled={loading}
-              className="flex-1 rounded-lg bg-green-600 px-4 py-3 font-medium text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex-1"
             >
               {loading
                 ? 'Saving...'
                 : editingId
-                  ? 'Update Record'
-                  : 'Save Production'}
-            </button>
+                  ? 'Update record'
+                  : 'Save production'}
+            </Button>
             {editingId && (
-              <button
-                type="button"
-                onClick={resetForm}
-                className="rounded-lg bg-gray-200 px-6 py-3 font-medium text-gray-700 transition hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
-              >
+              <Button type="button" variant="outline" size="lg" onClick={resetForm}>
                 Cancel
-              </button>
+              </Button>
             )}
           </div>
         </form>
-      </div>
+      </Card>
 
       <div className="space-y-4 lg:space-y-6">
-        <div className="rounded-xl bg-white p-4 shadow dark:bg-gray-800 lg:p-6">
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white">
-            Tomorrow&apos;s Forecast
+        <Card className="p-4 lg:p-6">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+            Tomorrow&apos;s forecast
           </h3>
           {forecast ? (
             <div className="mt-3">
-              <p className="text-3xl font-bold text-green-600 dark:text-green-400">
+              <p className="text-3xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
                 {forecast.forecasted_eggs}
               </p>
-              <p className="text-sm text-gray-500 dark:text-gray-400">eggs</p>
-              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              <p className="text-sm text-slate-500 dark:text-slate-400">eggs</p>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 Confidence: {(forecast.confidence_score * 100).toFixed(1)}%
               </p>
             </div>
           ) : (
-            <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
-              No forecast available
+            <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
+              No forecast available yet.
             </p>
           )}
-        </div>
+        </Card>
 
-        <div className="rounded-xl bg-white p-4 shadow dark:bg-gray-800 lg:p-6">
+        <Card className="p-4 lg:p-6">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white">
-              Recent History
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Recent history
             </h3>
             {historyLoading && (
-              <span className="text-xs text-gray-400 dark:text-gray-500">
+              <span className="text-xs text-slate-400 dark:text-slate-500">
                 Loading...
               </span>
             )}
@@ -570,52 +561,36 @@ const Worker = () => {
 
           <div className="mt-3 max-h-96 overflow-auto">
             {history.length === 0 ? (
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                No records yet
-              </p>
+              <EmptyState icon="egg" title="No records yet" description="Your saved production entries will show here." />
             ) : (
               <table className="w-full min-w-[560px] text-sm">
-                <thead className="bg-gray-50 dark:bg-gray-700/60">
-                  <tr>
-                    <th className="px-2 py-2 text-left text-xs font-semibold text-gray-600 dark:text-gray-300">
-                      Date
-                    </th>
-                    <th className="px-2 py-2 text-left text-xs font-semibold text-gray-600 dark:text-gray-300">
-                      Batch
-                    </th>
-                    <th className="px-2 py-2 text-right text-xs font-semibold text-gray-600 dark:text-gray-300">
-                      Total
-                    </th>
-                    <th className="px-2 py-2 text-right text-xs font-semibold text-gray-600 dark:text-gray-300">
-                      Good
-                    </th>
-                    <th className="px-2 py-2 text-right text-xs font-semibold text-gray-600 dark:text-gray-300">
-                      Dirty
-                    </th>
-                    <th className="px-2 py-2 text-right text-xs font-semibold text-gray-600 dark:text-gray-300">
-                      Broken
-                    </th>
-                    <th className="px-2 py-2 text-center text-xs font-semibold text-gray-600 dark:text-gray-300">
-                      Actions
-                    </th>
+                <thead>
+                  <tr className="border-b border-slate-200 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                    <th className="px-2 py-2">Date</th>
+                    <th className="px-2 py-2">Batch</th>
+                    <th className="px-2 py-2 text-right">Total</th>
+                    <th className="px-2 py-2 text-right">Good</th>
+                    <th className="px-2 py-2 text-right">Dirty</th>
+                    <th className="px-2 py-2 text-right">Broken</th>
+                    <th className="px-2 py-2 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {history.map((record) => (
                     <tr
                       key={record.id}
-                      className="border-t border-gray-100 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-700/40"
+                      className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
                     >
-                      <td className="whitespace-nowrap px-2 py-2 text-gray-700 dark:text-gray-300">
+                      <td className="whitespace-nowrap px-2 py-2 text-slate-700 dark:text-slate-300">
                         {record.date}
                       </td>
-                      <td className="px-2 py-2 text-xs text-gray-600 dark:text-gray-400">
+                      <td className="px-2 py-2 text-xs text-slate-600 dark:text-slate-400">
                         {record.batch_name || 'Main'}
                       </td>
-                      <td className="px-2 py-2 text-right font-medium text-gray-900 dark:text-white">
+                      <td className="px-2 py-2 text-right font-medium text-slate-900 dark:text-white">
                         {record.total_eggs}
                       </td>
-                      <td className="px-2 py-2 text-right text-green-700 dark:text-green-400">
+                      <td className="px-2 py-2 text-right text-emerald-700 dark:text-emerald-400">
                         {record.good_eggs}
                       </td>
                       <td className="px-2 py-2 text-right text-amber-700 dark:text-amber-400">
@@ -625,18 +600,18 @@ const Worker = () => {
                         {record.broken_eggs}
                       </td>
                       <td className="px-2 py-2">
-                        <div className="flex justify-center gap-2">
+                        <div className="flex justify-end gap-1.5">
                           <button
                             type="button"
                             onClick={() => handleEdit(record)}
-                            className="text-xs font-medium text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
+                            className="rounded-md px-2 py-1 text-xs font-medium text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
                           >
                             Edit
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDelete(record.id)}
-                            className="text-xs font-medium text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"
+                            className="rounded-md px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950"
                           >
                             Delete
                           </button>
@@ -648,7 +623,7 @@ const Worker = () => {
               </table>
             )}
           </div>
-        </div>
+        </Card>
       </div>
     </div>
   );

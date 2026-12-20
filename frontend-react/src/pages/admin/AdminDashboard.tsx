@@ -1,15 +1,30 @@
 import { useState, useEffect } from 'react';
-import axios from 'axios';
-import { getBuyers, getOrders, getPendingOrders, getUnreadAlerts, getTodayProduction } from '../../api/api';
 import { Link } from 'react-router-dom';
+import {
+  getBuyers,
+  getOrders,
+  getPendingDeliveries,
+  getPendingOrders,
+  getUnreadAlerts,
+  getTodayProduction,
+} from '../../api/api';
+import type { Alert, Order } from '../../api/api';
+import { Card, EmptyState, PageHeader, Spinner, StatCard } from '../../components/ui';
+import StatusPill from '../../components/StatusPill';
+import Icon from '../../components/Icon';
 
 const AdminDashboard = () => {
   const [stats, setStats] = useState({
-    todayProduction: 0, pendingOrders: 0, activeBuyers: 0,
-    unreadAlerts: 0, todayRevenue: 0, activeDeliveries: 0,
+    todayProduction: 0,
+    pendingOrders: 0,
+    activeBuyers: 0,
+    unreadAlerts: 0,
+    todayRevenue: 0,
+    activeDeliveries: 0,
   });
-  const [orders, setOrders] = useState<any[]>([]);
-  const [alerts, setAlerts] = useState<any[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     loadDashboard();
@@ -19,145 +34,206 @@ const AdminDashboard = () => {
 
   const loadDashboard = async () => {
     try {
-      try {
-        const prodRes = await getTodayProduction();
-        setStats(prev => ({ ...prev, todayProduction: prodRes.data.total_eggs || 0 }));
-      } catch {}
+      const [prodResult, orderResult, buyerResult, alertResult, allOrdersResult, deliveryResult] =
+        await Promise.allSettled([
+          getTodayProduction(),
+          getPendingOrders(),
+          getBuyers(),
+          getUnreadAlerts(),
+          getOrders(),
+          getPendingDeliveries(),
+        ]);
 
-      const orderRes = await getPendingOrders();
-      setStats(prev => ({ ...prev, pendingOrders: orderRes.data.length }));
+      setStats((prev) => ({
+        ...prev,
+        todayProduction:
+          prodResult.status === 'fulfilled' ? prodResult.value.data.total_eggs || 0 : prev.todayProduction,
+        pendingOrders:
+          orderResult.status === 'fulfilled' ? orderResult.value.data.length : prev.pendingOrders,
+        activeBuyers:
+          buyerResult.status === 'fulfilled'
+            ? buyerResult.value.data.filter((b: { is_active: boolean }) => b.is_active).length
+            : prev.activeBuyers,
+        unreadAlerts:
+          alertResult.status === 'fulfilled' ? alertResult.value.data.length : prev.unreadAlerts,
+        activeDeliveries:
+          deliveryResult.status === 'fulfilled' ? deliveryResult.value.data.length : prev.activeDeliveries,
+      }));
 
-      const buyerRes = await getBuyers();
-      setStats(prev => ({ ...prev, activeBuyers: buyerRes.data.filter((b: any) => b.is_active).length }));
+      if (alertResult.status === 'fulfilled') {
+        setAlerts(alertResult.value.data.slice(0, 5));
+      }
 
-      const alertRes = await getUnreadAlerts();
-      setStats(prev => ({ ...prev, unreadAlerts: alertRes.data.length }));
-      setAlerts(alertRes.data.slice(0, 5));
-
-      const allOrders = await getOrders();
-      setOrders(allOrders.data.slice(0, 5));
-
-      const today = new Date().toISOString().split('T')[0];
-      const revenue = allOrders.data
-        .filter((o: any) => o.order_date === today && o.status !== 'CANCELLED')
-        .reduce((sum: number, o: any) => sum + parseFloat(o.total_amount), 0);
-      setStats(prev => ({ ...prev, todayRevenue: revenue }));
-
-      // ✅ GIGAMIT OG BACKTICKS
-      const deliveryRes = await axios.get(`http://${window.location.hostname}:8000/api/deliveries/pending_deliveries/`);
-      setStats(prev => ({ ...prev, activeDeliveries: deliveryRes.data.length }));
+      if (allOrdersResult.status === 'fulfilled') {
+        const allOrders: Order[] = allOrdersResult.value.data;
+        setOrders(allOrders.slice(0, 6));
+        const today = new Date().toISOString().split('T')[0];
+        const revenue = allOrders
+          .filter(
+            (o) =>
+              o.order_date === today &&
+              o.status !== 'CANCELLED' &&
+              o.payment_status === 'PAID'
+          )
+          .reduce((sum, o) => sum + parseFloat(String(o.total_amount || 0)), 0);
+        setStats((prev) => ({ ...prev, todayRevenue: revenue }));
+      }
     } catch (error) {
       console.error('Error loading dashboard:', error);
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl lg:text-3xl font-bold dark:text-white">📊 Dashboard</h1>
+      <PageHeader
+        title="Dashboard"
+        description="Overview of today's farm operations."
+        icon="dashboard"
+      />
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-        <Link to="/admin/production" className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow border-l-4 border-green-500 hover:shadow-xl transition">
-          <h3 className="text-sm text-gray-500 dark:text-gray-400">Today's Production</h3>
-          <p className="text-3xl font-bold text-green-600">{stats.todayProduction}</p>
-          <p className="text-xs text-gray-400">eggs</p>
-        </Link>
-
-        <Link to="/admin/orders" className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow border-l-4 border-yellow-500 hover:shadow-xl transition">
-          <h3 className="text-sm text-gray-500 dark:text-gray-400">Pending Orders</h3>
-          <p className="text-3xl font-bold text-yellow-600">{stats.pendingOrders}</p>
-          <p className="text-xs text-gray-400">waiting approval</p>
-        </Link>
-
-        <Link to="/admin/buyers" className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow border-l-4 border-blue-500 hover:shadow-xl transition">
-          <h3 className="text-sm text-gray-500 dark:text-gray-400">Active Buyers</h3>
-          <p className="text-3xl font-bold text-blue-600">{stats.activeBuyers}</p>
-          <p className="text-xs text-gray-400">registered</p>
-        </Link>
-
-        <Link to="/admin/alerts" className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow border-l-4 border-red-500 hover:shadow-xl transition">
-          <h3 className="text-sm text-gray-500 dark:text-gray-400">Unread Alerts</h3>
-          <p className="text-3xl font-bold text-red-600">{stats.unreadAlerts}</p>
-          <p className="text-xs text-gray-400">needs attention</p>
-        </Link>
-
-        <Link to="/admin/deliveries" className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow border-l-4 border-purple-500 hover:shadow-xl transition">
-          <h3 className="text-sm text-gray-500 dark:text-gray-400">Active Deliveries</h3>
-          <p className="text-3xl font-bold text-purple-600">{stats.activeDeliveries}</p>
-          <p className="text-xs text-gray-400">in progress</p>
-        </Link>
-
-        <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow border-l-4 border-emerald-500">
-          <h3 className="text-sm text-gray-500 dark:text-gray-400">Today's Revenue</h3>
-          <p className="text-3xl font-bold text-emerald-600">₱{stats.todayRevenue.toFixed(2)}</p>
-          <p className="text-xs text-gray-400">from paid orders</p>
-        </div>
-      </div>
-
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 lg:p-6">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-bold dark:text-white">🔔 Recent Alerts</h2>
-          <Link to="/admin/alerts" className="text-sm text-blue-600 dark:text-blue-400 hover:underline">View all →</Link>
-        </div>
-        {alerts.length === 0 ? (
-          <p className="text-gray-500 dark:text-gray-400">✅ No unread alerts</p>
-        ) : (
-          <div className="space-y-2">
-            {alerts.map((a) => (
-              <div key={a.id} className={`p-3 rounded border-l-4 ${
-                a.severity === 'CRITICAL' ? 'border-red-500 bg-red-50 dark:bg-red-900/20' :
-                a.severity === 'WARNING' ? 'border-yellow-500 bg-yellow-50 dark:bg-yellow-900/20' :
-                'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-              }`}>
-                <div className="flex justify-between">
-                  <span className="font-bold dark:text-white">{a.title}</span>
-                  <span className="text-xs text-gray-500">{new Date(a.created_at).toLocaleString()}</span>
-                </div>
-                <p className="text-sm text-gray-600 dark:text-gray-300">{a.message}</p>
-              </div>
-            ))}
+      {loading ? (
+        <Spinner label="Loading dashboard..." />
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <StatCard
+              label="Today's Production"
+              value={stats.todayProduction}
+              hint="eggs collected"
+              icon="egg"
+              tone="emerald"
+              to="/admin/production"
+            />
+            <StatCard
+              label="Pending Orders"
+              value={stats.pendingOrders}
+              hint="waiting for approval"
+              icon="orders"
+              tone="amber"
+              to="/admin/orders"
+            />
+            <StatCard
+              label="Active Buyers"
+              value={stats.activeBuyers}
+              hint="registered accounts"
+              icon="buyers"
+              tone="blue"
+              to="/admin/buyers"
+            />
+            <StatCard
+              label="Unread Alerts"
+              value={stats.unreadAlerts}
+              hint="need attention"
+              icon="alerts"
+              tone="red"
+              to="/admin/alerts"
+            />
+            <StatCard
+              label="Active Deliveries"
+              value={stats.activeDeliveries}
+              hint="ready or in transit"
+              icon="truck"
+              tone="violet"
+              to="/admin/deliveries"
+            />
+            <StatCard
+              label="Today's Revenue"
+              value={`₱${stats.todayRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+              hint="from paid orders"
+              icon="wallet"
+              tone="slate"
+            />
           </div>
-        )}
-      </div>
 
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 lg:p-6">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-bold dark:text-white">📋 Recent Orders</h2>
-          <Link to="/admin/orders" className="text-sm text-blue-600 dark:text-blue-400 hover:underline">View all →</Link>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 dark:bg-gray-900">
-              <tr>
-                <th className="px-4 py-3 text-left dark:text-white">#</th>
-                <th className="px-4 py-3 text-left dark:text-white">Buyer</th>
-                <th className="px-4 py-3 text-left dark:text-white">Item</th>
-                <th className="px-4 py-3 text-right dark:text-white">Qty</th>
-                <th className="px-4 py-3 text-right dark:text-white">Total</th>
-                <th className="px-4 py-3 text-left dark:text-white">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((o) => (
-                <tr key={o.id} className="border-t dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700">
-                  <td className="px-4 py-3 dark:text-white">{o.order_number || `#${o.id}`}</td>
-                  <td className="px-4 py-3 dark:text-gray-300">{o.buyer_name}</td>
-                  <td className="px-4 py-3 dark:text-gray-300">{o.egg_size} · {o.egg_type}</td>
-                  <td className="px-4 py-3 text-right dark:text-gray-300">{o.quantity} {o.is_tray ? 'trays' : 'pcs'}</td>
-                  <td className="px-4 py-3 text-right dark:text-white font-medium">₱{o.total_amount}</td>
-                  <td className="px-4 py-3">
-                    <span className={`px-2 py-1 text-xs rounded ${
-                      o.status === 'COMPLETED' ? 'bg-green-100 text-green-800' :
-                      o.status === 'PENDING' ? 'bg-yellow-100 text-yellow-800' :
-                      o.status === 'APPROVED' ? 'bg-blue-100 text-blue-800' :
-                      'bg-red-100 text-red-800'
-                    }`}>{o.status}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+            <Card>
+              <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+                <div className="flex items-center gap-2">
+                  <Icon name="alerts" className="h-4 w-4 text-slate-500" />
+                  <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Recent Alerts</h2>
+                </div>
+                <Link to="/admin/alerts" className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400">
+                  View all
+                </Link>
+              </div>
+              {alerts.length === 0 ? (
+                <EmptyState icon="shield" title="No unread alerts" description="Everything is running smoothly." />
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {alerts.map((a) => (
+                    <div key={a.id} className="flex gap-3 px-5 py-3.5">
+                      <span
+                        className={`mt-1 h-2 w-2 shrink-0 rounded-full ${
+                          a.severity === 'CRITICAL'
+                            ? 'bg-red-500'
+                            : a.severity === 'WARNING'
+                              ? 'bg-amber-500'
+                              : 'bg-blue-500'
+                        }`}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-medium text-slate-900 dark:text-white">{a.title}</p>
+                          <span className="shrink-0 text-[11px] text-slate-400 dark:text-slate-500">
+                            {new Date(a.created_at).toLocaleString()}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 line-clamp-2 text-xs text-slate-600 dark:text-slate-400">{a.message}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            <Card>
+              <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+                <div className="flex items-center gap-2">
+                  <Icon name="orders" className="h-4 w-4 text-slate-500" />
+                  <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Recent Orders</h2>
+                </div>
+                <Link to="/admin/orders" className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400">
+                  View all
+                </Link>
+              </div>
+              {orders.length === 0 ? (
+                <EmptyState icon="orders" title="No orders yet" description="New buyer orders will appear here." />
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                        <th className="px-5 py-2.5">Order</th>
+                        <th className="px-3 py-2.5">Buyer</th>
+                        <th className="px-3 py-2.5 text-right">Total</th>
+                        <th className="px-5 py-2.5">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {orders.map((o) => (
+                        <tr key={o.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                          <td className="whitespace-nowrap px-5 py-3 font-medium text-slate-900 dark:text-white">
+                            {o.order_number || `#${o.id}`}
+                          </td>
+                          <td className="px-3 py-3 text-slate-600 dark:text-slate-300">{o.buyer_name || 'Unknown'}</td>
+                          <td className="whitespace-nowrap px-3 py-3 text-right font-medium text-slate-900 dark:text-white">
+                            ₱{Number(o.total_amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="px-5 py-3">
+                            <StatusPill status={o.status} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
+          </div>
+        </>
+      )}
     </div>
   );
 };

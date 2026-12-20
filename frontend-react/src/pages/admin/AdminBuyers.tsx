@@ -1,44 +1,74 @@
-import { useState, useEffect } from 'react';
-import axios from 'axios';
-import { getBuyers } from '../../api/api';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  createBuyer,
+  deleteBuyer,
+  EXPORT_URLS,
+  getBuyers,
+  updateBuyer,
+} from '../../api/api';
+import type { Buyer } from '../../api/api';
 import { provinces, barangays, provincesList } from '../../data/philippines';
 import SearchBar from '../../components/SearchBar';
 import Pagination from '../../components/Pagination';
-import toast from 'react-hot-toast';
 import ExportButton from '../../components/ExportButton';
-import { EXPORT_URLS } from '../../api/api';
+import Icon from '../../components/Icon';
+import {
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  Spinner,
+} from '../../components/ui';
+import toast from 'react-hot-toast';
 
 const AdminBuyers = () => {
-  const [buyers, setBuyers] = useState<any[]>([]);
-  const [filtered, setFiltered] = useState<any[]>([]);
+  const [buyers, setBuyers] = useState<Buyer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [showModal, setShowModal] = useState(false);
-  const [editing, setEditing] = useState<any>(null);
+  const [editing, setEditing] = useState<Buyer | null>(null);
   const [formData, setFormData] = useState({
-    name: '', email: '', phone: '',
-    province: '', municipality: '', barangay: '', purok: '', landmark: '',
+    name: '',
+    email: '',
+    phone: '',
+    province: '',
+    municipality: '',
+    barangay: '',
+    purok: '',
+    landmark: '',
     is_active: true,
   });
 
   const itemsPerPage = 10;
 
-  useEffect(() => { loadBuyers(); }, []);
-
   useEffect(() => {
+    loadBuyers();
+  }, []);
+
+  const filtered = useMemo(() => {
     let result = [...buyers];
     if (search) {
       const s = search.toLowerCase();
-      result = result.filter(b =>
-        b.name.toLowerCase().includes(s) ||
-        b.email.toLowerCase().includes(s) ||
-        b.phone?.includes(s)
+      result = result.filter(
+        (b) =>
+          b.name.toLowerCase().includes(s) ||
+          b.email.toLowerCase().includes(s) ||
+          b.phone?.includes(s)
       );
     }
-    setFiltered(result);
-    setCurrentPage(1);
+    return result;
   }, [search, buyers]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search]);
 
   const loadBuyers = async () => {
     try {
@@ -54,14 +84,20 @@ const AdminBuyers = () => {
   const openAdd = () => {
     setEditing(null);
     setFormData({
-      name: '', email: '', phone: '',
-      province: 'Bohol', municipality: '', barangay: '', purok: '', landmark: '',
+      name: '',
+      email: '',
+      phone: '',
+      province: 'Bohol',
+      municipality: '',
+      barangay: '',
+      purok: '',
+      landmark: '',
       is_active: true,
     });
     setShowModal(true);
   };
 
-  const openEdit = (b: any) => {
+  const openEdit = (b: Buyer) => {
     setEditing(b);
     setFormData({
       name: b.name,
@@ -78,38 +114,48 @@ const AdminBuyers = () => {
   };
 
   const handleSave = async () => {
+    if (!formData.name || !formData.email || !formData.phone) {
+      toast.error('Name, email, and phone are required');
+      return;
+    }
+    setSaving(true);
     try {
       if (editing) {
-        await axios.put(`http://${window.location.hostname}:8000/api/buyers/${editing.id}/`, formData);
-        toast.success('✅ Buyer updated');
+        await updateBuyer(editing.id, formData);
+        toast.success('Buyer updated');
       } else {
-        await axios.post('http://${window.location.hostname}:8000/api/buyers/', formData);
-        toast.success('✅ Buyer added');
+        await createBuyer(formData);
+        toast.success('Buyer added');
       }
       setShowModal(false);
-      loadBuyers();
-    } catch {
-      toast.error('Failed to save');
+      await loadBuyers();
+    } catch (error: any) {
+      const data = error?.response?.data;
+      const message =
+        data && typeof data === 'object' ? Object.values(data).flat().join(', ') : 'Failed to save buyer';
+      toast.error(message || 'Failed to save buyer');
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleDelete = async (id: number) => {
     if (!confirm('Delete this buyer?')) return;
     try {
-      await axios.delete(`http://${window.location.hostname}:8000/api/buyers/${id}/`);
-      toast.success('Deleted');
-      loadBuyers();
-    } catch {
-      toast.error('Failed');
+      await deleteBuyer(id);
+      toast.success('Buyer deleted');
+      await loadBuyers();
+    } catch (error: any) {
+      toast.error(error.response?.data?.detail || error.response?.data?.error || 'Failed to delete buyer');
     }
   };
 
-  const toggleActive = async (b: any) => {
+  const toggleActive = async (b: Buyer) => {
     try {
-      await axios.patch(`http://${window.location.hostname}:8000/api/buyers/${b.id}/`, { is_active: !b.is_active });
-      loadBuyers();
+      await updateBuyer(b.id, { is_active: !b.is_active });
+      await loadBuyers();
     } catch {
-      toast.error('Failed');
+      toast.error('Failed to update buyer');
     }
   };
 
@@ -120,101 +166,209 @@ const AdminBuyers = () => {
 
   return (
     <div>
-      <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-3 mb-6">
-  <h1 className="text-2xl lg:text-3xl font-bold">👥 Buyers Management</h1>
-  <div className="flex gap-2">
-    <ExportButton url={EXPORT_URLS.buyers} filename="buyers.csv" />
-    <button onClick={openAdd} className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700">
-      ➕ Add Buyer
-    </button>
-  </div>
-</div>
+      <PageHeader
+        title="Buyers"
+        description="Manage buyer accounts and delivery addresses."
+        icon="buyers"
+        actions={
+          <>
+            <ExportButton url={EXPORT_URLS.buyers} filename="buyers.csv" />
+            <Button icon="plus" onClick={openAdd}>
+              Add buyer
+            </Button>
+          </>
+        }
+      />
 
-      <div className="bg-white rounded-lg shadow p-4 mb-4">
-        <SearchBar value={search} onChange={setSearch} placeholder="Search buyers by name, email, phone..." />
-      </div>
+      <Card className="mb-5 p-4">
+        <SearchBar value={search} onChange={setSearch} placeholder="Search buyers by name, email, or phone..." />
+      </Card>
 
       {loading ? (
-        <div className="text-center py-8 text-gray-500">Loading...</div>
+        <Spinner label="Loading buyers..." />
       ) : paginated.length === 0 ? (
-        <div className="bg-white rounded-lg shadow p-8 text-center text-gray-500">No buyers found</div>
+        <Card>
+          <EmptyState icon="buyers" title="No buyers found" description="Add a buyer or adjust your search." />
+        </Card>
       ) : (
         <>
-          <div className="bg-white rounded-lg shadow overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-2 lg:px-4 py-3 text-left">Name</th>
-                  <th className="px-2 lg:px-4 py-3 text-left">Email</th>
-                  <th className="px-2 lg:px-4 py-3 text-left hidden lg:table-cell">Address</th>
-                  <th className="px-2 lg:px-4 py-3 text-center">Active</th>
-                  <th className="px-2 lg:px-4 py-3 text-center">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {paginated.map((b) => (
-                  <tr key={b.id} className="border-t hover:bg-gray-50">
-                    <td className="px-2 lg:px-4 py-3 font-medium">{b.name}</td>
-                    <td className="px-2 lg:px-4 py-3">{b.email}</td>
-                    <td className="px-2 lg:px-4 py-3 hidden lg:table-cell text-xs text-gray-500">
-                      {b.barangay && b.municipality ? `${b.barangay}, ${b.municipality}` : '-'}
-                    </td>
-                    <td className="px-2 lg:px-4 py-3 text-center">
-                      <button
-                        onClick={() => toggleActive(b)}
-                        className={`px-2 py-1 text-xs rounded ${b.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}
-                      >
-                        {b.is_active ? '✅' : '❌'}
-                      </button>
-                    </td>
-                    <td className="px-2 lg:px-4 py-3 text-center">
-                      <div className="flex gap-1 justify-center">
-                        <button onClick={() => openEdit(b)} className="bg-blue-100 text-blue-700 px-2 py-1 rounded text-xs">✏️</button>
-                        <button onClick={() => handleDelete(b.id)} className="bg-red-100 text-red-700 px-2 py-1 rounded text-xs">🗑️</button>
-                      </div>
-                    </td>
+          <Card className="overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                    <th className="px-4 py-3">Name</th>
+                    <th className="px-4 py-3">Contact</th>
+                    <th className="hidden px-4 py-3 lg:table-cell">Address</th>
+                    <th className="px-4 py-3 text-center">Status</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {paginated.map((b) => (
+                    <tr key={b.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{b.name}</td>
+                      <td className="px-4 py-3">
+                        <p className="text-slate-700 dark:text-slate-300">{b.email}</p>
+                        <p className="text-xs text-slate-400 dark:text-slate-500">{b.phone}</p>
+                      </td>
+                      <td className="hidden px-4 py-3 text-xs text-slate-500 dark:text-slate-400 lg:table-cell">
+                        {b.barangay && b.municipality ? `${b.barangay}, ${b.municipality}` : '-'}
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => toggleActive(b)}
+                          className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset transition ${
+                            b.is_active
+                              ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-300 dark:ring-emerald-400/20'
+                              : 'bg-slate-100 text-slate-600 ring-slate-500/20 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-400/20'
+                          }`}
+                        >
+                          {b.is_active ? 'Active' : 'Inactive'}
+                        </button>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex justify-end gap-1.5">
+                          <Link
+                            to={`/admin/map?buyer=${b.id}`}
+                            className="rounded-lg border border-slate-200 p-1.5 text-slate-500 transition hover:bg-slate-50 hover:text-slate-800 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                            title="View on map"
+                          >
+                            <Icon name="map" className="h-4 w-4" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => openEdit(b)}
+                            className="rounded-lg border border-slate-200 p-1.5 text-slate-500 transition hover:bg-slate-50 hover:text-slate-800 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                            title="Edit buyer"
+                          >
+                            <Icon name="edit" className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(b.id)}
+                            className="rounded-lg border border-slate-200 p-1.5 text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:border-slate-700 dark:text-slate-400 dark:hover:border-red-900 dark:hover:bg-red-950 dark:hover:text-red-300"
+                            title="Delete buyer"
+                          >
+                            <Icon name="trash" className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
           <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
         </>
       )}
 
       {showModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6 max-h-[90vh] overflow-y-auto">
-            <h3 className="text-xl font-bold mb-4">{editing ? 'Edit Buyer' : 'Add Buyer'}</h3>
-            <div className="space-y-3">
-              <input type="text" placeholder="Name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
-              <input type="email" placeholder="Email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
-              <input type="text" placeholder="Phone" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
-
-              <select value={formData.province} onChange={(e) => setFormData({ ...formData, province: e.target.value, municipality: '', barangay: '' })} className="w-full px-3 py-2 border rounded-lg">
-                <option value="">-- Province --</option>
-                {provincesList.map((p) => <option key={p}>{p}</option>)}
-              </select>
-
-              <select value={formData.municipality} onChange={(e) => setFormData({ ...formData, municipality: e.target.value, barangay: '' })} disabled={!formData.province} className="w-full px-3 py-2 border rounded-lg">
-                <option value="">-- Municipality --</option>
-                {municipalities.map((m) => <option key={m}>{m}</option>)}
-              </select>
-
-              <select value={formData.barangay} onChange={(e) => setFormData({ ...formData, barangay: e.target.value })} disabled={!formData.municipality} className="w-full px-3 py-2 border rounded-lg">
-                <option value="">-- Barangay --</option>
-                {barangayList.map((b) => <option key={b}>{b}</option>)}
-              </select>
-
-              <input type="text" placeholder="Purok/Street" value={formData.purok} onChange={(e) => setFormData({ ...formData, purok: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
-              <input type="text" placeholder="Landmark (optional)" value={formData.landmark} onChange={(e) => setFormData({ ...formData, landmark: e.target.value })} className="w-full px-3 py-2 border rounded-lg" />
+        <Modal
+          title={editing ? 'Edit buyer' : 'Add buyer'}
+          description="Buyer details are used for delivery and geocoding."
+          onClose={() => setShowModal(false)}
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setShowModal(false)}>
+                Cancel
+              </Button>
+              <Button onClick={handleSave} disabled={saving} icon="check">
+                {saving ? 'Saving...' : 'Save buyer'}
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Full name" required>
+                <Input
+                  type="text"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  placeholder="Juan Dela Cruz"
+                />
+              </Field>
+              <Field label="Phone" required>
+                <Input
+                  type="text"
+                  value={formData.phone}
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  placeholder="09XX XXX XXXX"
+                />
+              </Field>
             </div>
-            <div className="flex gap-2 mt-6">
-              <button onClick={handleSave} className="flex-1 bg-green-600 text-white py-2 rounded hover:bg-green-700">Save</button>
-              <button onClick={() => setShowModal(false)} className="bg-gray-300 px-4 py-2 rounded">Cancel</button>
+            <Field label="Email" required>
+              <Input
+                type="email"
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                placeholder="buyer@example.com"
+              />
+            </Field>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Province">
+                <Select
+                  value={formData.province}
+                  onChange={(e) =>
+                    setFormData({ ...formData, province: e.target.value, municipality: '', barangay: '' })
+                  }
+                >
+                  <option value="">Select province</option>
+                  {provincesList.map((p) => (
+                    <option key={p}>{p}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Municipality / City">
+                <Select
+                  value={formData.municipality}
+                  onChange={(e) =>
+                    setFormData({ ...formData, municipality: e.target.value, barangay: '' })
+                  }
+                  disabled={!formData.province}
+                >
+                  <option value="">Select municipality</option>
+                  {municipalities.map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                </Select>
+              </Field>
             </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Barangay">
+                <Select
+                  value={formData.barangay}
+                  onChange={(e) => setFormData({ ...formData, barangay: e.target.value })}
+                  disabled={!formData.municipality}
+                >
+                  <option value="">Select barangay</option>
+                  {barangayList.map((b) => (
+                    <option key={b}>{b}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Purok / Street">
+                <Input
+                  type="text"
+                  value={formData.purok}
+                  onChange={(e) => setFormData({ ...formData, purok: e.target.value })}
+                  placeholder="e.g. Purok 3"
+                />
+              </Field>
+            </div>
+            <Field label="Landmark" hint="Optional">
+              <Input
+                type="text"
+                value={formData.landmark}
+                onChange={(e) => setFormData({ ...formData, landmark: e.target.value })}
+                placeholder="Near barangay hall"
+              />
+            </Field>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

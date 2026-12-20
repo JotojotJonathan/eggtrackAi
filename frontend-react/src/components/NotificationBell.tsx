@@ -1,13 +1,23 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { getNotifications, markAllRead, markNotificationRead } from '../api/api';
 import { useAuth } from '../context/AuthContext';
+import Icon from './Icon';
 import toast from 'react-hot-toast';
+
+interface NotificationItem {
+  id: number;
+  title: string;
+  message: string;
+  link?: string;
+  is_read: boolean;
+  created_at: string;
+}
 
 const NotificationBell = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [notifications, setNotifications] = useState<any[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -31,27 +41,17 @@ const NotificationBell = () => {
 
   const loadNotifications = async () => {
     try {
-      const token = localStorage.getItem('access_token');
-      // ✅ GIGAMIT OG BACKTICKS
-      const res = await axios.get(`http://${window.location.hostname}:8000/api/notifications/`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await getNotifications();
       setNotifications(res.data);
-      setUnreadCount(res.data.filter((n: any) => !n.is_read).length);
-    } catch (error) {
+      setUnreadCount(res.data.filter((n: NotificationItem) => !n.is_read).length);
+    } catch {
       // Silent fail
     }
   };
 
-  const handleClick = async (n: any) => {
+  const handleClick = async (n: NotificationItem) => {
     try {
-      const token = localStorage.getItem('access_token');
-      // ✅ GIGAMIT OG BACKTICKS
-      await axios.post(
-        `http://${window.location.hostname}:8000/api/notifications/${n.id}/read/`,
-        {},
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      await markNotificationRead(n.id);
       loadNotifications();
       if (n.link) {
         navigate(n.link);
@@ -64,16 +64,10 @@ const NotificationBell = () => {
 
   const handleMarkAllRead = async () => {
     try {
-      const token = localStorage.getItem('access_token');
-      // ✅ GIGAMIT OG BACKTICKS
-      await axios.post(
-        `http://${window.location.hostname}:8000/api/notifications/read_all/`,
-        {},
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      await markAllRead();
       loadNotifications();
     } catch {
-      toast.error('Failed');
+      toast.error('Failed to update notifications');
     }
   };
 
@@ -82,24 +76,33 @@ const NotificationBell = () => {
   return (
     <div className="relative" ref={dropdownRef}>
       <button
+        type="button"
         onClick={() => setOpen(!open)}
-        className="relative p-2 rounded hover:bg-white/20 transition"
+        className="relative rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
         title="Notifications"
+        aria-label="Notifications"
       >
-        <span className="text-xl">🔔</span>
+        <Icon name="alerts" className="h-5 w-5" />
         {unreadCount > 0 && (
-          <span className="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
+          <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-80 bg-white dark:bg-gray-800 rounded-lg shadow-2xl z-40 max-h-96 overflow-hidden border dark:border-gray-700">
-          <div className="p-3 border-b dark:border-gray-700 flex justify-between items-center bg-gray-50 dark:bg-gray-900">
-            <span className="font-bold text-gray-800 dark:text-gray-100 text-sm">🔔 Notifications</span>
+        <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
+          <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/60">
+            <span className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+              <Icon name="alerts" className="h-4 w-4" />
+              Notifications
+            </span>
             {unreadCount > 0 && (
-              <button onClick={handleMarkAllRead} className="text-xs text-blue-600 dark:text-blue-400 hover:underline">
+              <button
+                type="button"
+                onClick={handleMarkAllRead}
+                className="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400"
+              >
                 Mark all read
               </button>
             )}
@@ -107,25 +110,31 @@ const NotificationBell = () => {
 
           <div className="max-h-80 overflow-y-auto">
             {notifications.length === 0 ? (
-              <p className="text-center text-gray-500 dark:text-gray-400 text-sm py-8">No notifications</p>
+              <div className="px-4 py-10 text-center">
+                <Icon name="alerts" className="mx-auto h-6 w-6 text-slate-300 dark:text-slate-600" />
+                <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">No notifications</p>
+              </div>
             ) : (
               notifications.map((n) => (
-                <div
+                <button
+                  type="button"
                   key={n.id}
                   onClick={() => handleClick(n)}
-                  className={`p-3 border-b dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 transition ${
-                    !n.is_read ? 'bg-blue-50 dark:bg-blue-900/30' : ''
+                  className={`block w-full border-b border-slate-100 px-4 py-3 text-left transition last:border-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/60 ${
+                    !n.is_read ? 'bg-emerald-50/60 dark:bg-emerald-950/40' : ''
                   }`}
                 >
-                  <div className="flex justify-between items-start gap-2">
-                    <p className="font-medium text-sm text-gray-800 dark:text-gray-100">{n.title}</p>
-                    {!n.is_read && <span className="w-2 h-2 bg-blue-500 rounded-full mt-1 flex-shrink-0"></span>}
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-medium text-slate-900 dark:text-white">{n.title}</p>
+                    {!n.is_read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-emerald-500" />}
                   </div>
-                  <p className="text-xs text-gray-600 dark:text-gray-300 mt-1 line-clamp-2">{n.message}</p>
-                  <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                  <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    {n.message}
+                  </p>
+                  <p className="mt-1.5 text-[11px] text-slate-400 dark:text-slate-500">
                     {new Date(n.created_at).toLocaleString()}
                   </p>
-                </div>
+                </button>
               ))
             )}
           </div>

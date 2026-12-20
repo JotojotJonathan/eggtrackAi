@@ -8,40 +8,28 @@ interface StatusPillProps {
 }
 
 const STATUS_STYLES: Record<string, string> = {
-  COMPLETED:
-    'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
-  DELIVERED:
-    'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
-  PAID: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
-  ACTIVE:
-    'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
-  AVAILABLE:
-    'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
-  DONE: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
-  OKAY: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
-  APPROVED:
-    'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
-  IN_DELIVERY:
-    'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
-  IN_TRANSIT:
-    'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
-  OUT_FOR_DELIVERY:
-    'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
-  PENDING:
-    'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300',
-  PARTIAL:
-    'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300',
-  LOW: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
-  NEED: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
-  NEED_TO_DELIVER:
-    'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
-  FAILED: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
-  CANCELLED: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
-  UNPAID: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
-  OUT_OF_STOCK:
-    'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
-  INACTIVE: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300',
-  UNKNOWN: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300',
+  COMPLETED: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-300 dark:ring-emerald-400/20',
+  DELIVERED: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-300 dark:ring-emerald-400/20',
+  PAID: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-300 dark:ring-emerald-400/20',
+  ACTIVE: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-300 dark:ring-emerald-400/20',
+  AVAILABLE: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-300 dark:ring-emerald-400/20',
+  DONE: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-300 dark:ring-emerald-400/20',
+  OKAY: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-300 dark:ring-emerald-400/20',
+  APPROVED: 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-950 dark:text-blue-300 dark:ring-blue-400/20',
+  IN_DELIVERY: 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-950 dark:text-blue-300 dark:ring-blue-400/20',
+  IN_TRANSIT: 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-950 dark:text-blue-300 dark:ring-blue-400/20',
+  OUT_FOR_DELIVERY: 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-950 dark:text-blue-300 dark:ring-blue-400/20',
+  PENDING: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-950 dark:text-amber-300 dark:ring-amber-400/20',
+  PARTIAL: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-950 dark:text-amber-300 dark:ring-amber-400/20',
+  LOW: 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-950 dark:text-red-300 dark:ring-red-400/20',
+  NEED: 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-950 dark:text-red-300 dark:ring-red-400/20',
+  NEED_TO_DELIVER: 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-950 dark:text-red-300 dark:ring-red-400/20',
+  FAILED: 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-950 dark:text-red-300 dark:ring-red-400/20',
+  CANCELLED: 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-950 dark:text-red-300 dark:ring-red-400/20',
+  UNPAID: 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-950 dark:text-red-300 dark:ring-red-400/20',
+  OUT_OF_STOCK: 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-950 dark:text-red-300 dark:ring-red-400/20',
+  INACTIVE: 'bg-slate-100 text-slate-600 ring-slate-500/20 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-400/20',
+  UNKNOWN: 'bg-slate-100 text-slate-600 ring-slate-500/20 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-400/20',
 };
 
 const SIZE_STYLES: Record<StatusPillSize, string> = {
@@ -61,7 +49,7 @@ const StatusPill = ({
 
   return (
     <span
-      className={`inline-flex items-center rounded-full font-medium ${SIZE_STYLES[size]} ${styles} ${className}`}
+      className={`inline-flex items-center rounded-full font-medium ring-1 ring-inset ${SIZE_STYLES[size]} ${styles} ${className}`}
     >
       {text}
     </span>

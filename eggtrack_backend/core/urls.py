@@ -1,5 +1,6 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
+from rest_framework_simplejwt.views import TokenRefreshView
 from . import views
 from . import export_views
 
@@ -16,7 +17,10 @@ router.register(r'ratings', views.DeliveryRatingViewSet)
 urlpatterns = [
     # ✅ Custom routes FIRST (before router)
     path('auth/login/', views.CustomTokenObtainPairView.as_view(), name='login'),
+    path('auth/token/refresh/', TokenRefreshView.as_view(), name='token-refresh'),
     path('auth/me/', views.get_current_user, name='current-user'),
+    path('auth/change_password/', views.change_password, name='change-password'),
+    path('auth/avatar/', views.user_avatar, name='user-avatar'),
     path('auth/register/', views.register_buyer, name='register'),
     path('auth/create_staff/', views.create_staff_account, name='create-staff'),
     path('buyers/me/', views.get_my_buyer_profile, name='my-buyer-profile'),  # ✅ BEFORE router
@@ -46,6 +50,7 @@ urlpatterns = [
     path('export/inventory/', export_views.export_inventory_csv, name='export-inventory'),
     path('export/stock_logs/', export_views.export_stock_logs_csv, name='export-stock-logs'),
     path('export/alerts/', export_views.export_alerts_csv, name='export-alerts'),
+    path('export/backup/', export_views.export_backup_zip, name='export-backup'),
     # ✅ Router LAST
     path('', include(router.urls)),
 ]

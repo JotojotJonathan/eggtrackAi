@@ -3,7 +3,25 @@ import { Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import NotificationBell from '../components/NotificationBell';
+import Brand from '../components/Brand';
+import Icon from '../components/Icon';
+import type { IconName } from '../components/Icon';
+import { resolveMediaUrl } from '../api/api';
 
+const navItems: { path: string; label: string; icon: IconName }[] = [
+  { path: '/admin', label: 'Dashboard', icon: 'dashboard' },
+  { path: '/admin/production', label: 'Production', icon: 'egg' },
+  { path: '/admin/inventory', label: 'Inventory', icon: 'inventory' },
+  { path: '/admin/orders', label: 'Orders', icon: 'orders' },
+  { path: '/admin/buyers', label: 'Buyers', icon: 'buyers' },
+  { path: '/admin/users', label: 'Users', icon: 'user' },
+  { path: '/admin/deliveries', label: 'Deliveries', icon: 'delivery' },
+  { path: '/admin/alerts', label: 'Alerts', icon: 'alerts' },
+  { path: '/admin/forecast', label: 'AI Forecast', icon: 'forecast' },
+  { path: '/admin/reports', label: 'Reports', icon: 'reports' },
+  { path: '/admin/map', label: 'Delivery Map', icon: 'map' },
+  { path: '/admin/ratings', label: 'Ratings', icon: 'star' },
+];
 
 const AdminLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -17,114 +35,116 @@ const AdminLayout = () => {
     navigate('/login');
   };
 
-  const navItems = [
-    { path: '/admin', label: 'Dashboard', icon: '📊' },
-    { path: '/admin/production', label: 'Production', icon: '🥚' },
-    { path: '/admin/inventory', label: 'Inventory', icon: '📦' },
-    { path: '/admin/orders', label: 'Orders', icon: '📋' },
-    { path: '/admin/buyers', label: 'Buyers', icon: '👥' },
-    { path: '/admin/users', label: 'Users', icon: '👤' },
-    { path: '/admin/deliveries', label: 'Deliveries', icon: '🚚' },
-    { path: '/admin/alerts', label: 'Alerts', icon: '🔔' },
-    { path: '/admin/forecast', label: 'AI Forecast', icon: '🔮' },
-    { path: '/admin/reports', label: 'Reports', icon: '📈' },
-    { path: '/admin/map', label: 'Delivery Map', icon: '🗺️' },
-    { path: '/admin/ratings', label: 'Ratings', icon: '⭐' },
-  ];
-
   return (
-    <div className="min-h-screen bg-gray-100 dark:bg-gray-900 flex flex-col lg:flex-row">
-      {/* Mobile Header */}
-      <div className="lg:hidden bg-green-700 dark:bg-green-900 text-white p-4 flex justify-between items-center sticky top-0 z-40">
-        <h1 className="text-xl font-bold">🥚 EggTrack Admin</h1>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={toggle}
-            className="p-2 rounded hover:bg-white/20 transition text-xl"
-            title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-          >
-            {dark ? '☀️' : '🌙'}
-          </button>
-          <NotificationBell />
-          <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="text-white text-2xl focus:outline-none"
-          >
-            ☰
-          </button>
-        </div>
-      </div>
-
-      {/* Sidebar */}
+    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">
       <aside
-        className={`
-          fixed lg:sticky top-0 left-0 h-screen w-64 bg-green-800 dark:bg-green-950 text-white z-50
-          transform transition-transform duration-300
-          flex flex-col
-          ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
-        `}
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-200 bg-white transition-transform duration-200 dark:border-slate-800 dark:bg-slate-900 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
       >
-        {/* Sidebar Header */}
-        <div className="p-4 border-b border-green-700 dark:border-green-800 flex-shrink-0">
-          <h1 className="text-lg font-bold hidden lg:block">🥚 EggTrack AI</h1>
-          <p className="text-xs text-green-300 mt-1">Admin Dashboard</p>
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 px-5 dark:border-slate-800">
+          <Brand />
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 lg:hidden dark:hover:bg-slate-800"
+            aria-label="Close navigation"
+          >
+            <Icon name="x" className="h-4 w-4" />
+          </button>
         </div>
 
-        {/* Scrollable Nav */}
-        <nav className="flex-1 overflow-y-auto p-4 space-y-1 sidebar-scroll">
-          {navItems.map((item) => (
-            <Link
-              key={item.path}
-              to={item.path}
-              onClick={() => setSidebarOpen(false)}
-              className={`flex items-center gap-3 px-4 py-3 rounded-lg transition ${
-                location.pathname === item.path
-                  ? 'bg-green-600 dark:bg-green-700'
-                  : 'hover:bg-green-700 dark:hover:bg-green-800'
-              }`}
-            >
-              <span className="text-xl">{item.icon}</span>
-              <span className="text-sm">{item.label}</span>
-            </Link>
-          ))}
+        <nav className="sidebar-scroll flex-1 space-y-0.5 overflow-y-auto px-3 py-4">
+          <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
+            Operations
+          </p>
+          {navItems.map((item) => {
+            const active = location.pathname === item.path;
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                onClick={() => setSidebarOpen(false)}
+                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+                  active
+                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
+                }`}
+              >
+                <Icon name={item.icon} className="h-[18px] w-[18px]" />
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
 
-        {/* User Info + Logout */}
-        <div className="p-4 border-t border-green-700 dark:border-green-800 flex-shrink-0">
-          <div className="text-sm mb-2 truncate">👤 {user?.username}</div>
+        <div className="shrink-0 border-t border-slate-200 p-4 dark:border-slate-800">
+          <div className="mb-3 flex items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              {user?.avatar_url ? (
+                <img
+                  src={resolveMediaUrl(user.avatar_url)}
+                  alt={user.username}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <Icon name="user" className="h-4 w-4" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{user?.username}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Administrator</p>
+            </div>
+          </div>
           <button
+            type="button"
             onClick={handleLogout}
-            className="w-full bg-red-600 hover:bg-red-700 py-2 rounded-lg text-sm font-medium"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-slate-700 dark:text-slate-300 dark:hover:border-red-900 dark:hover:bg-red-950 dark:hover:text-red-300"
           >
-            Logout
+            <Icon name="logout" className="h-4 w-4" />
+            Sign out
           </button>
         </div>
       </aside>
 
-      {/* Overlay for mobile */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden"
+          className="fixed inset-0 z-40 bg-slate-950/50 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
-      {/* Main Content Wrapper */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Desktop Top Bar with Bell */}
-        <div className="hidden lg:flex bg-white dark:bg-gray-800 shadow-sm border-b dark:border-gray-700 px-6 py-3 justify-end items-center gap-3 sticky top-0 z-30">
-          <button
-            onClick={toggle}
-            className="p-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition text-xl"
-            title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
-          >
-            {dark ? '☀️' : '🌙'}
-          </button>
-          <NotificationBell />
-        </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 lg:px-8">
+          <div className="flex items-center gap-3 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+              aria-label="Open navigation"
+            >
+              <Icon name="menu" className="h-5 w-5" />
+            </button>
+            <Brand compact />
+          </div>
+          <div className="hidden lg:block">
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Admin workspace</p>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggle}
+              className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+              title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-label="Toggle theme"
+            >
+              <Icon name={dark ? 'sun' : 'moon'} className="h-5 w-5" />
+            </button>
+            <NotificationBell />
+          </div>
+        </header>
 
-        {/* Main Content */}
-        <main className="flex-1 p-4 lg:p-8 overflow-x-hidden">
+        <main className="flex-1 overflow-x-hidden p-4 lg:p-8">
           <Outlet />
         </main>
       </div>

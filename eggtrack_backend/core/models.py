@@ -83,6 +83,15 @@ class Buyer(models.Model):
     # GPS coordinates (auto-filled via geocoding)
     latitude = models.FloatField(null=True, blank=True)
     longitude = models.FloatField(null=True, blank=True)
+    LOCATION_SOURCES = [
+        ('AUTO', 'Automatic geocoding'),
+        ('MANUAL', 'Manually pinned'),
+    ]
+    location_source = models.CharField(
+        max_length=10,
+        choices=LOCATION_SOURCES,
+        default='AUTO',
+    )
     
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -97,6 +106,8 @@ class Buyer(models.Model):
         parts = []
         if self.purok:
             parts.append(self.purok)
+        if self.landmark:
+            parts.append(self.landmark)
         if self.barangay:
             parts.append(f"Barangay {self.barangay}")
         if self.municipality:
@@ -219,6 +230,15 @@ class Order(models.Model):
     amount_paid = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     
     notes = models.TextField(blank=True)
+    cancellation_reason = models.TextField(blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='cancelled_orders',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     
@@ -321,6 +341,7 @@ class Alert(models.Model):
     ALERT_TYPES = [
         ('ANOMALY', 'Production Anomaly'),
         ('OVERCOMMITMENT', 'Order Overcommitment'),
+        ('LOW_STOCK', 'Low Stock'),
         ('FORECAST', 'Forecast Update'),
         ('SYSTEM', 'System Alert'),
     ]
@@ -384,6 +405,7 @@ class UserProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='WORKER')
     phone = models.CharField(max_length=20, blank=True)
+    avatar = models.FileField(upload_to='avatars/', blank=True, null=True)
     
     def __str__(self):
         return f"{self.user.username} - {self.get_role_display()}"

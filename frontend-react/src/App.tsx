@@ -1,7 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
-import { ThemeProvider } from './context/ThemeContext';
+import { ThemeProvider, useTheme } from './context/ThemeContext';
 import ProtectedRoute from './components/ProtectedRoute';
 
 import AdminLayout from './layouts/AdminLayout';
@@ -29,12 +29,30 @@ import AdminInventory from './pages/admin/AdminInventory';
 import AdminRatings from './pages/admin/AdminRatings';
 import Register from './pages/Register';
 
+function AppToaster() {
+  const { dark } = useTheme();
+  return (
+    <Toaster
+      position="top-right"
+      toastOptions={{
+        style: {
+          borderRadius: '12px',
+          border: `1px solid ${dark ? '#334155' : '#e2e8f0'}`,
+          background: dark ? '#0f172a' : '#ffffff',
+          color: dark ? '#f1f5f9' : '#0f172a',
+          fontSize: '14px',
+        },
+      }}
+    />
+  );
+}
+
 function App() {
   return (
     <BrowserRouter>
       <ThemeProvider>
         <AuthProvider>
-          <Toaster position="top-right" />
+          <AppToaster />
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />

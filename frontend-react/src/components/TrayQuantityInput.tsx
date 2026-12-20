@@ -60,7 +60,7 @@ const TrayQuantityInput = ({
     });
   };
 
-  const inputClass = `w-full rounded-lg border border-gray-300 bg-white text-gray-900 focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/30 disabled:cursor-not-allowed disabled:bg-gray-100 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:disabled:bg-gray-800 ${
+  const inputClass = `w-full rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:disabled:bg-slate-800 ${
     compact ? 'px-2 py-1.5 text-sm' : 'px-3 py-2 text-sm'
   }`;
 
@@ -70,7 +70,7 @@ const TrayQuantityInput = ({
         {mode !== 'pieces' && (
           <div>
             {mode === 'both' && (
-              <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 Trays
               </span>
             )}
@@ -93,7 +93,7 @@ const TrayQuantityInput = ({
         {mode !== 'trays' && (
           <div>
             {mode === 'both' && (
-              <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 Pieces
               </span>
             )}
@@ -115,10 +115,10 @@ const TrayQuantityInput = ({
         )}
       </div>
 
-      <p className="text-[11px] text-gray-500 dark:text-gray-400">
+      <p className="text-[11px] text-slate-500 dark:text-slate-400">
         {totalEggs} eggs · {formatTrays(totalEggs)} trays
         {maxEggs !== undefined && (
-          <span className="ml-1 text-gray-400 dark:text-gray-500">
+          <span className="ml-1 text-slate-400 dark:text-slate-500">
             (max {Math.max(0, Math.floor(maxEggs))} eggs)
           </span>
         )}

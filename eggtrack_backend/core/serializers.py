@@ -16,7 +16,7 @@ class BuyerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Buyer
         fields = '__all__'
-        read_only_fields = ['user']
+        read_only_fields = ['user', 'location_source']
 
 
 class ProductionSizeCountSerializer(serializers.ModelSerializer):
@@ -146,6 +146,7 @@ class OrderSerializer(serializers.ModelSerializer):
     buyer_lat = serializers.FloatField(source='buyer.latitude', read_only=True)
     buyer_lng = serializers.FloatField(source='buyer.longitude', read_only=True)
     buyer_address = serializers.CharField(source='buyer.full_address', read_only=True)
+    buyer_location_source = serializers.CharField(source='buyer.location_source', read_only=True)
     total_amount = serializers.ReadOnlyField()
     balance = serializers.ReadOnlyField()
     payments = PaymentSummarySerializer(many=True, read_only=True)
@@ -159,9 +160,28 @@ class OrderSerializer(serializers.ModelSerializer):
     class Meta:
         model = Order
         fields = '__all__'
-        read_only_fields = ['order_number', 'quantity_eggs']
+        read_only_fields = [
+            'order_number',
+            'quantity_eggs',
+            'price_per_egg',
+            'total_amount',
+            'status',
+            'payment_status',
+            'payment_reference',
+            'amount_paid',
+            'cancellation_reason',
+            'cancelled_at',
+            'cancelled_by',
+        ]
+
+    def validate_quantity(self, value):
+        if value is None or value <= 0:
+            raise serializers.ValidationError('Quantity must be greater than zero')
+        return value
 
     def validate(self, attrs):
+        if self.instance is None and not attrs.get('quantity'):
+            raise serializers.ValidationError({'quantity': 'Quantity is required'})
         price_fields = ('egg_size', 'egg_type', 'is_tray')
         if self.instance is None or any(field in attrs for field in price_fields):
             egg_size = attrs.get('egg_size', getattr(self.instance, 'egg_size', 'MEDIUM'))
@@ -176,21 +196,6 @@ class OrderSerializer(serializers.ModelSerializer):
         if not EGGS_PER_TRAY:
             return 0
         return round((obj.quantity_eggs or 0) / EGGS_PER_TRAY, 2)
-
-
-class DeliverySerializer(serializers.ModelSerializer):
-    order_buyer = serializers.CharField(
-        source='order.buyer.name',
-        read_only=True
-    )
-    staff_name = serializers.CharField(
-        source='delivery_staff.username',
-        read_only=True
-    )
-
-    class Meta:
-        model = Delivery
-        fields = '__all__'
 
 
 class AlertSerializer(serializers.ModelSerializer):
@@ -254,6 +259,10 @@ class StockLogSerializer(serializers.ModelSerializer):
 
 
 class UserSerializer(serializers.ModelSerializer):
+    role = serializers.SerializerMethodField()
+    phone = serializers.SerializerMethodField()
+    avatar_url = serializers.SerializerMethodField()
+
     class Meta:
         model = User
         fields = [
@@ -261,8 +270,26 @@ class UserSerializer(serializers.ModelSerializer):
             'username',
             'email',
             'first_name',
-            'last_name'
+            'last_name',
+            'role',
+            'phone',
+            'avatar_url',
         ]
+        read_only_fields = ['role']
+
+    def get_role(self, obj):
+        profile = getattr(obj, 'profile', None)
+        return profile.role if profile else 'WORKER'
+
+    def get_phone(self, obj):
+        profile = getattr(obj, 'profile', None)
+        return profile.phone if profile else ''
+
+    def get_avatar_url(self, obj):
+        profile = getattr(obj, 'profile', None)
+        if profile and profile.avatar:
+            return profile.avatar.url
+        return None
 
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -284,14 +311,16 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         data = super().validate(attrs)
 
         # Add user info to response
+        profile = getattr(self.user, 'profile', None)
         data['user'] = {
             'id': self.user.id,
             'username': self.user.username,
             'email': self.user.email,
-            'role': (
-                self.user.profile.role
-                if hasattr(self.user, 'profile')
-                else 'WORKER'
+            'role': profile.role if profile else 'WORKER',
+            'avatar_url': (
+                profile.avatar.url
+                if profile and profile.avatar
+                else None
             ),
         }
 
@@ -307,21 +336,45 @@ class DeliverySerializer(serializers.ModelSerializer):
     order_quantity_eggs = serializers.IntegerField(source='order.quantity_eggs', read_only=True)
     order_egg_size = serializers.CharField(source='order.egg_size', read_only=True)
     order_egg_type = serializers.CharField(source='order.egg_type', read_only=True)
+    order_is_tray = serializers.BooleanField(source='order.is_tray', read_only=True)
+    is_tray = serializers.BooleanField(source='order.is_tray', read_only=True)
     buyer_lat = serializers.FloatField(source='order.buyer.latitude', read_only=True)
     buyer_lng = serializers.FloatField(source='order.buyer.longitude', read_only=True)
+    buyer_id = serializers.IntegerField(source='order.buyer_id', read_only=True)
+    buyer_location_source = serializers.CharField(source='order.buyer.location_source', read_only=True)
+    order_cancellation_reason = serializers.CharField(source='order.cancellation_reason', read_only=True)
     staff_name = serializers.CharField(source='delivery_staff.username', read_only=True)
+    order_total_amount = serializers.DecimalField(
+        source='order.total_amount', max_digits=10, decimal_places=2, read_only=True
+    )
+    order_amount_paid = serializers.DecimalField(
+        source='order.amount_paid', max_digits=10, decimal_places=2, read_only=True
+    )
+    order_balance = serializers.DecimalField(
+        source='order.balance', max_digits=10, decimal_places=2, read_only=True
+    )
+    order_payment_status = serializers.CharField(source='order.payment_status', read_only=True)
+    order_payment_method = serializers.CharField(source='order.payment_method', read_only=True)
+    order_payment_reference = serializers.CharField(source='order.payment_reference', read_only=True)
+    order_payments = PaymentSummarySerializer(source='order.payments', many=True, read_only=True)
 
     class Meta:
         model = Delivery
-        fields = '__all__'
+        exclude = ['signature', 'signature_data']
         extra_kwargs = {
             'delivery_staff': {'required': False, 'allow_null': True},
         }
 
+
 class DeliveryRatingSerializer(serializers.ModelSerializer):
     buyer_name = serializers.CharField(source='buyer.name', read_only=True)
     order_id = serializers.IntegerField(source='delivery.order.id', read_only=True)
-    
+
     class Meta:
         model = DeliveryRating
-        fields = '__all__'        
+        fields = '__all__'
+
+    def validate_rating(self, value):
+        if value is None or value < 1 or value > 5:
+            raise serializers.ValidationError('Rating must be between 1 and 5')
+        return value

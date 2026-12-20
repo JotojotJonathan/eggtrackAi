@@ -25,9 +25,24 @@ import type {
   InventoryHistoryEntry,
   InventorySummary,
   StockLog,
+  StockLogQuery,
 } from '../../api/api';
 import ExportButton from '../../components/ExportButton';
 import StatusPill from '../../components/StatusPill';
+import { useTheme } from '../../context/ThemeContext';
+import {
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  Spinner,
+  StatCard,
+} from '../../components/ui';
+import Icon from '../../components/Icon';
 import toast from 'react-hot-toast';
 
 const SIZE_ORDER: { value: EggSize; shortLabel: string; label: string }[] = [
@@ -70,15 +85,24 @@ const getErrorMessage = (error: any) => {
 };
 
 const AdminInventory = () => {
+  const { dark } = useTheme();
   const [stock, setStock] = useState<InventorySummary>(EMPTY_STOCK);
   const [history, setHistory] = useState<InventoryHistoryEntry[]>([]);
   const [logs, setLogs] = useState<StockLog[]>([]);
   const [prices, setPrices] = useState<EggPrice[]>([]);
   const [forecast, setForecast] = useState<Forecast | null>(null);
   const [loading, setLoading] = useState(true);
+  const [logsLoading, setLogsLoading] = useState(false);
   const [priceModalSize, setPriceModalSize] = useState<EggSize | null>(null);
   const [priceInput, setPriceInput] = useState('');
   const [savingPrice, setSavingPrice] = useState(false);
+  const [logFilters, setLogFilters] = useState({
+    search: '',
+    action: '',
+    egg_size: '',
+    date_from: '',
+    date_to: '',
+  });
 
   useEffect(() => {
     let active = true;
@@ -87,24 +111,19 @@ const AdminInventory = () => {
       const results = await Promise.allSettled([
         getInventory(),
         getInventoryHistory(),
-        getStockLogs(),
         getEggPrices(),
         getTomorrowForecast(),
       ]);
 
       if (!active) return;
 
-      const [stockResult, historyResult, logsResult, pricesResult, forecastResult] =
-        results;
+      const [stockResult, historyResult, pricesResult, forecastResult] = results;
 
       if (stockResult.status === 'fulfilled') {
         setStock(stockResult.value.data);
       }
       if (historyResult.status === 'fulfilled') {
         setHistory([...historyResult.value.data].reverse());
-      }
-      if (logsResult.status === 'fulfilled') {
-        setLogs(logsResult.value.data);
       }
       if (pricesResult.status === 'fulfilled') {
         setPrices(pricesResult.value.data);
@@ -115,7 +134,21 @@ const AdminInventory = () => {
         setForecast(null);
       }
 
-      if (results.some((result) => result.status === 'rejected')) {
+      const forecastMissing =
+        forecastResult.status === 'rejected' &&
+        forecastResult.reason?.response?.status === 404;
+      const otherFailures = [
+        stockResult,
+        historyResult,
+        pricesResult,
+        forecastResult,
+      ].some(
+        (result) =>
+          result.status === 'rejected' &&
+          !(result === forecastResult && forecastMissing)
+      );
+
+      if (otherFailures) {
         toast.error('Some inventory data could not be loaded');
       }
 
@@ -127,6 +160,34 @@ const AdminInventory = () => {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadLogs = async () => {
+      setLogsLoading(true);
+      try {
+        const params: StockLogQuery = { limit: 50 };
+        if (logFilters.search.trim()) params.search = logFilters.search.trim();
+        if (logFilters.action) params.action = logFilters.action;
+        if (logFilters.egg_size) params.egg_size = logFilters.egg_size;
+        if (logFilters.date_from) params.date_from = logFilters.date_from;
+        if (logFilters.date_to) params.date_to = logFilters.date_to;
+
+        const res = await getStockLogs(params);
+        if (active) setLogs(res.data);
+      } catch {
+        if (active) setLogs([]);
+      } finally {
+        if (active) setLogsLoading(false);
+      }
+    };
+
+    loadLogs();
+    return () => {
+      active = false;
+    };
+  }, [logFilters]);
 
   const sizeRows = useMemo(
     () =>
@@ -201,12 +262,18 @@ const AdminInventory = () => {
   };
 
   if (loading) {
-    return (
-      <div className="py-8 text-center text-gray-500 dark:text-gray-400">
-        Loading...
-      </div>
-    );
+    return <Spinner label="Loading inventory..." />;
   }
+
+  const gridColor = dark ? '#1e293b' : '#e2e8f0';
+  const axisColor = dark ? '#94a3b8' : '#64748b';
+  const tooltipStyle = {
+    backgroundColor: dark ? '#0f172a' : '#ffffff',
+    borderColor: dark ? '#334155' : '#e2e8f0',
+    color: dark ? '#f8fafc' : '#0f172a',
+    borderRadius: '12px',
+    fontSize: '12px',
+  };
 
   const priceModalLabel = SIZE_ORDER.find(
     (size) => size.value === priceModalSize
@@ -214,234 +281,159 @@ const AdminInventory = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white lg:text-3xl">
-          Inventory Tracking
-        </h1>
-        <div className="flex flex-wrap gap-2">
-          <ExportButton
-            url={EXPORT_URLS.inventory}
-            filename="inventory-report.csv"
-            label="Report"
-          />
-          <ExportButton
-            url={EXPORT_URLS.stockLogs}
-            filename="stock_logs.csv"
-            label="Logs"
-          />
-        </div>
-      </div>
+      <PageHeader
+        title="Inventory"
+        description="Live stock levels, pricing, and ledger activity."
+        icon="inventory"
+        actions={
+          <>
+            <ExportButton
+              url={EXPORT_URLS.inventory}
+              filename="inventory-report.csv"
+              label="Report"
+            />
+            <ExportButton
+              url={EXPORT_URLS.stockLogs}
+              filename="stock_logs.csv"
+              label="Logs"
+            />
+          </>
+        }
+      />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <div className="rounded-lg border-l-4 border-green-500 bg-white p-6 shadow dark:bg-gray-800">
-          <h3 className="text-xs text-gray-500 dark:text-gray-400 lg:text-sm">
-            Available Eggs
-          </h3>
-          <p className="text-2xl font-bold text-green-600 lg:text-3xl">
-            {stock.available}
-          </p>
-          <p className="mt-1 text-xs text-gray-400">Ready to sell</p>
-        </div>
-        <div className="rounded-lg border-l-4 border-yellow-500 bg-white p-6 shadow dark:bg-gray-800">
-          <h3 className="text-xs text-gray-500 dark:text-gray-400 lg:text-sm">
-            Reserved
-          </h3>
-          <p className="text-2xl font-bold text-yellow-600 lg:text-3xl">
-            {stock.reserved}
-          </p>
-          <p className="mt-1 text-xs text-gray-400">For approved orders</p>
-        </div>
-        <div className="rounded-lg border-l-4 border-blue-500 bg-white p-6 shadow dark:bg-gray-800">
-          <h3 className="text-xs text-gray-500 dark:text-gray-400 lg:text-sm">
-            Sold
-          </h3>
-          <p className="text-2xl font-bold text-blue-600 lg:text-3xl">
-            {stock.sold}
-          </p>
-          <p className="mt-1 text-xs text-gray-400">Delivered to buyers</p>
-        </div>
-        <div className="rounded-lg border-l-4 border-purple-500 bg-white p-6 shadow dark:bg-gray-800">
-          <h3 className="text-xs text-gray-500 dark:text-gray-400 lg:text-sm">
-            Sellable Now
-          </h3>
-          <p className="text-2xl font-bold text-purple-600 lg:text-3xl">
-            {stock.sellable_now}
-          </p>
-          <p className="mt-1 text-xs text-gray-400">Available for new orders</p>
-        </div>
-        <div className="rounded-lg border-l-4 border-teal-500 bg-white p-6 shadow dark:bg-gray-800">
-          <h3 className="text-xs text-gray-500 dark:text-gray-400 lg:text-sm">
-            Trays Available
-          </h3>
-          <p className="text-2xl font-bold text-teal-600 lg:text-3xl">
-            {formatTrays(stock.trays_available)}
-          </p>
-          <p className="mt-1 text-xs text-gray-400">30 eggs per tray</p>
-        </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <StatCard label="Available Eggs" value={stock.available} hint="Ready to sell" icon="egg" tone="emerald" />
+        <StatCard label="Reserved" value={stock.reserved} hint="For approved orders" icon="clock" tone="amber" />
+        <StatCard label="Sold" value={stock.sold} hint="Delivered to buyers" icon="truck" tone="blue" />
+        <StatCard label="Sellable Now" value={stock.sellable_now} hint="Available for new orders" icon="inventory" tone="violet" />
+        <StatCard label="Trays Available" value={formatTrays(stock.trays_available)} hint="30 eggs per tray" icon="package" tone="slate" />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="rounded-lg bg-white p-4 shadow dark:bg-gray-800 lg:p-6">
-          <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-            AI Forecast
-          </h2>
+        <Card className="p-5 lg:p-6">
+          <div className="flex items-center gap-2">
+            <Icon name="forecast" className="h-4 w-4 text-slate-500" />
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">AI forecast</h2>
+          </div>
           {forecast ? (
-            <div className="mt-3 space-y-2">
-              <p className="text-3xl font-bold text-green-600 dark:text-green-400">
+            <div className="mt-4">
+              <p className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
                 {forecast.forecasted_eggs}
               </p>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                forecasted eggs
-              </p>
-              <div className="rounded-lg bg-gray-50 p-3 text-sm dark:bg-gray-700/60">
-                <p className="text-gray-600 dark:text-gray-300">
-                  Trays: {formatTrays(forecast.forecasted_eggs / 30)}
-                </p>
-                <p className="text-gray-600 dark:text-gray-300">
-                  Confidence: {(Number(forecast.confidence_score) * 100).toFixed(1)}%
-                </p>
-                <p className="text-gray-600 dark:text-gray-300">
-                  For: {forecast.forecasted_date}
-                </p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">forecasted eggs</p>
+              <div className="mt-3 space-y-1.5 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800/60">
+                <div className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
+                  <span>Trays</span>
+                  <span className="font-medium">{formatTrays(forecast.forecasted_eggs / 30)}</span>
+                </div>
+                <div className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
+                  <span>Confidence</span>
+                  <span className="font-medium">{(Number(forecast.confidence_score) * 100).toFixed(1)}%</span>
+                </div>
+                <div className="flex justify-between gap-2 text-slate-600 dark:text-slate-300">
+                  <span>For</span>
+                  <span className="font-medium">{forecast.forecasted_date}</span>
+                </div>
               </div>
             </div>
           ) : (
-            <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
-              No forecast available
-            </p>
+            <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">No forecast available yet.</p>
           )}
-        </div>
+        </Card>
 
-        <div className="rounded-lg bg-white p-4 shadow dark:bg-gray-800 lg:col-span-2 lg:p-6">
-          <h2 className="mb-4 text-lg font-bold text-gray-900 dark:text-white">
-            Inventory Trend (Last 30 days)
+        <Card className="p-5 lg:col-span-2 lg:p-6">
+          <h2 className="mb-4 text-sm font-semibold text-slate-900 dark:text-white">
+            Inventory trend (last 30 days)
           </h2>
           <ResponsiveContainer width="100%" height={300}>
             <LineChart data={history}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-              <XAxis dataKey="date" stroke="#9ca3af" />
-              <YAxis stroke="#9ca3af" />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: '#1f2937',
-                  borderColor: '#374151',
-                  color: '#f3f4f6',
-                }}
-              />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
+              <XAxis dataKey="date" stroke={axisColor} fontSize={12} />
+              <YAxis stroke={axisColor} fontSize={12} />
+              <Tooltip contentStyle={tooltipStyle} />
               <Legend />
-              <Line
-                type="monotone"
-                dataKey="available"
-                stroke="#22c55e"
-                name="Available"
-              />
-              <Line
-                type="monotone"
-                dataKey="reserved"
-                stroke="#eab308"
-                name="Reserved"
-              />
-              <Line
-                type="monotone"
-                dataKey="sold"
-                stroke="#3b82f6"
-                name="Sold"
-              />
+              <Line type="monotone" dataKey="available" stroke="#10b981" strokeWidth={2} name="Available" dot={false} />
+              <Line type="monotone" dataKey="reserved" stroke="#f59e0b" strokeWidth={2} name="Reserved" dot={false} />
+              <Line type="monotone" dataKey="sold" stroke="#3b82f6" strokeWidth={2} name="Sold" dot={false} />
             </LineChart>
           </ResponsiveContainer>
-        </div>
+        </Card>
       </div>
 
-      <div className="rounded-lg bg-white p-4 shadow dark:bg-gray-800 lg:p-6">
-        <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+      <Card className="overflow-hidden">
+        <div className="flex flex-col gap-1 border-b border-slate-200 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-              Stock by Egg Size
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Stock by egg size
             </h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Available trays and current price per size.
             </p>
           </div>
-          <p className="text-xs font-medium text-gray-600 dark:text-gray-300">
+          <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
             Total trays available: {formatTrays(stock.trays_available)}
           </p>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] text-sm">
-            <thead className="bg-gray-50 dark:bg-gray-900">
-              <tr>
-                <th className="px-3 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">
-                  Size
-                </th>
-                <th className="px-3 py-3 text-right font-semibold text-gray-600 dark:text-gray-300">
-                  Available Eggs
-                </th>
-                <th className="px-3 py-3 text-right font-semibold text-gray-600 dark:text-gray-300">
-                  Available Trays
-                </th>
-                <th className="px-3 py-3 text-right font-semibold text-gray-600 dark:text-gray-300">
-                  Reserved
-                </th>
-                <th className="px-3 py-3 text-right font-semibold text-gray-600 dark:text-gray-300">
-                  Sold
-                </th>
-                <th className="px-3 py-3 text-right font-semibold text-gray-600 dark:text-gray-300">
-                  Price / Egg
-                </th>
-                <th className="px-3 py-3 text-left font-semibold text-gray-600 dark:text-gray-300">
-                  Status
-                </th>
-                <th className="px-3 py-3 text-center font-semibold text-gray-600 dark:text-gray-300">
-                  Action
-                </th>
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                <th className="px-4 py-3">Size</th>
+                <th className="px-4 py-3 text-right">Available eggs</th>
+                <th className="px-4 py-3 text-right">Available trays</th>
+                <th className="px-4 py-3 text-right">Reserved</th>
+                <th className="px-4 py-3 text-right">Sold</th>
+                <th className="px-4 py-3 text-right">Price / egg</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Action</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {sizeRows.map((row) => (
                 <tr
                   key={row.value}
-                  className="border-t border-gray-100 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-700/50"
+                  className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
                 >
-                  <td className="px-3 py-3">
+                  <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-green-100 text-xs font-bold text-green-700 dark:bg-green-900/40 dark:text-green-300">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                         {row.shortLabel}
                       </span>
-                      <span className="font-medium text-gray-900 dark:text-white">
+                      <span className="font-medium text-slate-900 dark:text-white">
                         {row.label}
                       </span>
                     </div>
                   </td>
-                  <td className="px-3 py-3 text-right text-gray-700 dark:text-gray-300">
+                  <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-300">
                     {row.availableEggs}
                   </td>
-                  <td className="px-3 py-3 text-right font-semibold text-gray-900 dark:text-white">
+                  <td className="px-4 py-3 text-right font-semibold text-slate-900 dark:text-white">
                     {formatTrays(row.availableTrays)}
                   </td>
-                  <td className="px-3 py-3 text-right text-gray-700 dark:text-gray-300">
+                  <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-300">
                     {row.reservedEggs}
                   </td>
-                  <td className="px-3 py-3 text-right text-gray-700 dark:text-gray-300">
+                  <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-300">
                     {row.soldEggs}
                   </td>
-                  <td className="px-3 py-3 text-right">
+                  <td className="px-4 py-3 text-right">
                     {row.price ? (
                       <div>
-                        <p className="font-medium text-gray-900 dark:text-white">
+                        <p className="font-medium text-slate-900 dark:text-white">
                           {formatCurrency(row.price.price_per_egg)}
                         </p>
-                        <p className="text-[10px] text-gray-400 dark:text-gray-500">
+                        <p className="text-[10px] text-slate-400 dark:text-slate-500">
                           {row.price.price_source === 'DB'
                             ? 'Admin price'
                             : 'Fallback price'}
                         </p>
                       </div>
                     ) : (
-                      <span className="text-xs text-gray-400">Not set</span>
+                      <span className="text-xs text-slate-400">Not set</span>
                     )}
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="px-4 py-3">
                     <StatusPill
                       status={row.status}
                       label={
@@ -453,86 +445,165 @@ const AdminInventory = () => {
                       }
                     />
                   </td>
-                  <td className="px-3 py-3 text-center">
-                    <button
+                  <td className="px-4 py-3 text-right">
+                    <Button
                       type="button"
+                      size="sm"
+                      variant="outline"
                       onClick={() => openPriceModal(row.value)}
-                      className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-blue-700"
                     >
-                      Set Price
-                    </button>
+                      Set price
+                    </Button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
+      </Card>
 
-      <div className="rounded-lg bg-white p-4 shadow dark:bg-gray-800 lg:p-6">
-        <h2 className="mb-4 text-lg font-bold text-gray-900 dark:text-white">
-          Recent Stock Activity
-        </h2>
-        {logs.length === 0 ? (
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            No stock activity yet
-          </p>
+      <Card className="overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Recent stock activity
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Latest 50 stock ledger entries. Filter by action, size, or date.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              setLogFilters({
+                search: '',
+                action: '',
+                egg_size: '',
+                date_from: '',
+                date_to: '',
+              })
+            }
+            className="self-start lg:self-auto"
+          >
+            Clear filters
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 border-b border-slate-200 px-5 py-4 dark:border-slate-800 sm:grid-cols-2 lg:grid-cols-5">
+          <Input
+            type="text"
+            value={logFilters.search}
+            onChange={(e) =>
+              setLogFilters({ ...logFilters, search: e.target.value })
+            }
+            placeholder="Search reference or notes"
+          />
+          <Select
+            value={logFilters.action}
+            onChange={(e) =>
+              setLogFilters({ ...logFilters, action: e.target.value })
+            }
+          >
+            <option value="">All actions</option>
+            <option value="PRODUCTION">Production</option>
+            <option value="ORDER_RESERVED">Order reserved</option>
+            <option value="DELIVERED">Delivered</option>
+            <option value="ORDER_CANCELLED">Order cancelled</option>
+            <option value="ADJUSTMENT">Adjustment</option>
+            <option value="SPOILED">Spoiled</option>
+          </Select>
+          <Select
+            value={logFilters.egg_size}
+            onChange={(e) =>
+              setLogFilters({ ...logFilters, egg_size: e.target.value })
+            }
+          >
+            <option value="">All sizes</option>
+            {SIZE_ORDER.map((size) => (
+              <option key={size.value} value={size.value}>
+                {size.label}
+              </option>
+            ))}
+          </Select>
+          <Input
+            type="date"
+            value={logFilters.date_from}
+            onChange={(e) =>
+              setLogFilters({ ...logFilters, date_from: e.target.value })
+            }
+            aria-label="From date"
+          />
+          <Input
+            type="date"
+            value={logFilters.date_to}
+            onChange={(e) =>
+              setLogFilters({ ...logFilters, date_to: e.target.value })
+            }
+            aria-label="To date"
+          />
+        </div>
+
+        {logsLoading ? (
+          <Spinner label="Loading stock activity..." />
+        ) : logs.length === 0 ? (
+          <EmptyState
+            icon="inventory"
+            title="No stock activity"
+            description="No ledger entries match your filters."
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-gray-50 dark:bg-gray-900">
-                <tr>
-                  <th className="px-3 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 lg:px-4">
-                    Action
-                  </th>
-                  <th className="px-3 py-3 text-right font-semibold text-gray-600 dark:text-gray-300 lg:px-4">
-                    Quantity
-                  </th>
-                  <th className="hidden px-3 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 lg:table-cell lg:px-4">
-                    Reference
-                  </th>
-                  <th className="hidden px-3 py-3 text-left font-semibold text-gray-600 dark:text-gray-300 lg:table-cell lg:px-4">
-                    Date
-                  </th>
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                  <th className="px-4 py-3">Action</th>
+                  <th className="px-4 py-3">Size / grade</th>
+                  <th className="px-4 py-3 text-right">Quantity</th>
+                  <th className="hidden px-4 py-3 lg:table-cell">Reference</th>
+                  <th className="hidden px-4 py-3 lg:table-cell">Date</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {logs.map((log) => (
-                  <tr
-                    key={log.id}
-                    className="border-t border-gray-100 dark:border-gray-700"
-                  >
-                    <td className="px-3 py-3 lg:px-4">
+                  <tr key={log.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                    <td className="px-4 py-3">
                       <span
-                        className={`rounded px-2 py-1 text-xs ${
+                        className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
                           log.action === 'PRODUCTION'
-                            ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300'
+                            ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-300'
                             : log.action === 'ORDER_RESERVED'
-                              ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300'
+                              ? 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-950 dark:text-amber-300'
                               : log.action === 'DELIVERED'
-                                ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300'
+                                ? 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-950 dark:text-blue-300'
                                 : log.action === 'ORDER_CANCELLED'
-                                  ? 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300'
-                                  : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200'
+                                  ? 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-950 dark:text-red-300'
+                                  : 'bg-slate-100 text-slate-600 ring-slate-500/20 dark:bg-slate-800 dark:text-slate-300'
                         }`}
                       >
                         {log.action.replace('_', ' ')}
                       </span>
                     </td>
+                    <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+                      {[log.egg_size_display || log.egg_size, log.grade_display || log.grade]
+                        .filter(Boolean)
+                        .join(' · ') || '-'}
+                    </td>
                     <td
-                      className={`px-3 py-3 text-right font-medium lg:px-4 ${
+                      className={`px-4 py-3 text-right font-medium ${
                         log.quantity > 0
-                          ? 'text-green-600 dark:text-green-400'
+                          ? 'text-emerald-600 dark:text-emerald-400'
                           : 'text-red-600 dark:text-red-400'
                       }`}
                     >
                       {log.quantity > 0 ? '+' : ''}
                       {log.quantity}
                     </td>
-                    <td className="hidden px-3 py-3 text-gray-600 dark:text-gray-300 lg:table-cell lg:px-4">
+                    <td className="hidden px-4 py-3 text-slate-600 dark:text-slate-300 lg:table-cell">
                       {log.reference || '-'}
                     </td>
-                    <td className="hidden px-3 py-3 text-xs text-gray-500 dark:text-gray-400 lg:table-cell lg:px-4">
+                    <td className="hidden px-4 py-3 text-xs text-slate-500 dark:text-slate-400 lg:table-cell">
                       {new Date(log.created_at).toLocaleString()}
                     </td>
                   </tr>
@@ -541,53 +612,35 @@ const AdminInventory = () => {
             </table>
           </div>
         )}
-      </div>
+      </Card>
 
       {priceModalSize && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl dark:bg-gray-800">
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white">
-              Set Egg Price
-            </h3>
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              {priceModalLabel} · price per egg
-            </p>
-
-            <label className="mt-4 block text-sm font-medium text-gray-700 dark:text-gray-300">
-              Price per Egg
-            </label>
-            <input
+        <Modal
+          title="Set egg price"
+          description={`${priceModalLabel} · price per egg`}
+          onClose={() => setPriceModalSize(null)}
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setPriceModalSize(null)}>
+                Cancel
+              </Button>
+              <Button onClick={handleSavePrice} disabled={savingPrice} icon="check">
+                {savingPrice ? 'Saving...' : 'Save price'}
+              </Button>
+            </>
+          }
+        >
+          <Field label="Price per egg" hint="Used for both good and dirty eggs of this size.">
+            <Input
               type="number"
               min={0.01}
               step={0.01}
               value={priceInput}
               onChange={(event) => setPriceInput(event.target.value)}
-              className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/30 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
               placeholder="0.00"
             />
-            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-              This price is used for both good and dirty eggs of this size.
-            </p>
-
-            <div className="mt-6 flex gap-2">
-              <button
-                type="button"
-                onClick={handleSavePrice}
-                disabled={savingPrice}
-                className="flex-1 rounded-lg bg-green-600 py-2 font-medium text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {savingPrice ? 'Saving...' : 'Save Price'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setPriceModalSize(null)}
-                className="rounded-lg bg-gray-300 px-4 py-2 text-gray-700 transition hover:bg-gray-400 dark:bg-gray-600 dark:text-white dark:hover:bg-gray-500"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
+          </Field>
+        </Modal>
       )}
     </div>
   );

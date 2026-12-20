@@ -11,8 +11,11 @@ const ProtectedRoute = ({ children, allowedRoles }: Props) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-green-600 text-xl">Loading...</div>
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
+        <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-emerald-600 dark:border-slate-700 dark:border-t-emerald-400" />
+          Loading...
+        </div>
       </div>
     );
   }

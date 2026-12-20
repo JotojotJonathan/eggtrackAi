@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import API from '../api/api';
+import Icon from './Icon';
 import toast from 'react-hot-toast';
 
 interface ExportButtonProps {
@@ -13,10 +15,8 @@ const ExportButton = ({ url, filename, label = 'Export CSV' }: ExportButtonProps
   const handleExport = async () => {
     setLoading(true);
     try {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error('Export failed');
-
-      const blob = await response.blob();
+      const response = await API.get(url, { responseType: 'blob' });
+      const blob = response.data;
       const downloadUrl = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = downloadUrl;
@@ -25,9 +25,8 @@ const ExportButton = ({ url, filename, label = 'Export CSV' }: ExportButtonProps
       a.click();
       a.remove();
       window.URL.revokeObjectURL(downloadUrl);
-
-      toast.success('✅ Downloaded!');
-    } catch (error) {
+      toast.success('Download started');
+    } catch {
       toast.error('Failed to export');
     } finally {
       setLoading(false);
@@ -36,11 +35,13 @@ const ExportButton = ({ url, filename, label = 'Export CSV' }: ExportButtonProps
 
   return (
     <button
+      type="button"
       onClick={handleExport}
       disabled={loading}
-      className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition disabled:opacity-50 flex items-center gap-2"
+      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
     >
-      📥 {loading ? 'Downloading...' : label}
+      <Icon name="download" className="h-4 w-4" />
+      {loading ? 'Downloading...' : label}
     </button>
   );
 };

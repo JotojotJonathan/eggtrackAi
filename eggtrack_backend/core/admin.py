@@ -1,4 +1,4 @@
-from django.contrib import admin
+﻿from django.contrib import admin
 from django.utils.html import format_html
 from django.db.models import Sum, Count
 from .models import (
@@ -12,7 +12,7 @@ from .models import (
 # ADMIN SITE CUSTOMIZATION
 # ============================================================
 
-admin.site.site_header = "🥚 EggTrack AI Admin"
+admin.site.site_header = "EggTrack AI Admin"
 admin.site.site_title = "EggTrack AI"
 admin.site.index_title = "System Administration"
 
@@ -26,7 +26,7 @@ class BuyerAdmin(admin.ModelAdmin):
     list_display = ['name', 'email', 'phone', 'municipality', 'is_active', 'order_count', 'created_at']
     search_fields = ['name', 'email', 'phone', 'barangay', 'municipality']
     list_filter = ['is_active', 'province', 'municipality']
-    readonly_fields = ['created_at', 'updated_at', 'latitude', 'longitude']
+    readonly_fields = ['created_at', 'updated_at', 'latitude', 'longitude', 'location_source']
     fieldsets = (
         ('Basic Info', {
             'fields': ('name', 'email', 'phone', 'is_active')
@@ -35,7 +35,7 @@ class BuyerAdmin(admin.ModelAdmin):
             'fields': ('province', 'municipality', 'barangay', 'purok', 'landmark')
         }),
         ('GPS', {
-            'fields': ('latitude', 'longitude'),
+            'fields': ('latitude', 'longitude', 'location_source'),
             'classes': ('collapse',)
         }),
         ('Timestamps', {
@@ -86,7 +86,7 @@ class OrderAdmin(admin.ModelAdmin):
     list_filter = ['status', 'payment_status', 'payment_method', 'order_date']
     search_fields = ['buyer__name', 'buyer__email', 'id']
     date_hierarchy = 'order_date'
-    readonly_fields = ['created_at', 'updated_at']
+    readonly_fields = ['created_at', 'updated_at', 'cancelled_at', 'cancelled_by']
     
     def status_colored(self, obj):
         colors = {
@@ -130,23 +130,14 @@ class DeliveryAdmin(admin.ModelAdmin):
     list_display = ['id', 'order', 'delivery_staff', 'delivery_date', 'status', 'has_proof']
     list_filter = ['status', 'delivery_date']
     search_fields = ['order__buyer__name', 'delivery_staff__username']
-    readonly_fields = ['created_at', 'updated_at', 'signature_preview', 'photo_preview']
+    readonly_fields = ['created_at', 'updated_at', 'photo_preview']
+    exclude = ['signature', 'signature_data']
     
     def has_proof(self, obj):
         if obj.photo_proof:
-            return format_html('✅')
-        return format_html('❌')
+            return format_html('Yes')
+        return format_html('No')
     has_proof.short_description = 'Proof'
-    
-    def signature_preview(self, obj):
-        """Display base64 signature image in admin"""
-        if obj.signature_data:
-            return format_html(
-                '<img src="{}" style="max-width: 300px; border: 1px solid #ccc; background: #fff;" />',
-                obj.signature_data
-            )
-        return "No signature"
-    signature_preview.short_description = 'Signature'
     
     def photo_preview(self, obj):
         """Display photo proof in admin"""
@@ -196,9 +187,19 @@ class AIForecastAdmin(admin.ModelAdmin):
 
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
-    list_display = ['user', 'role', 'phone']
+    list_display = ['user', 'role', 'phone', 'avatar_preview']
     list_filter = ['role']
     search_fields = ['user__username', 'user__email']
+    readonly_fields = ['avatar_preview']
+
+    def avatar_preview(self, obj):
+        if obj.avatar:
+            return format_html(
+                '<img src="{}" style="max-width: 80px; max-height: 80px; border-radius: 50%;" />',
+                obj.avatar.url,
+            )
+        return 'No avatar'
+    avatar_preview.short_description = 'Avatar'
 
 
 # ============================================================

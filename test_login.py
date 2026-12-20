@@ -21,5 +21,7 @@ tokens = {
 for role, tok in tokens.items():
     if 'error' in tok:
         print(role + ': LOGIN FAILED - ' + tok['error'])
+    elif 'access' in tok:
+        print(role + ': LOGIN SUCCESS')
     else:
-        print(role + ': LOGIN SUCCESS - kind: ' + tok['token_type'])
+        print(role + ': LOGIN FAILED - unexpected response')

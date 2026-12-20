@@ -23,26 +23,28 @@ const Pagination = ({ currentPage, totalPages, onPageChange }: PaginationProps) 
   }
 
   return (
-    <div className="flex justify-center items-center gap-2 mt-4">
+    <div className="mt-4 flex items-center justify-center gap-1.5">
       <button
+        type="button"
         onClick={() => onPageChange(currentPage - 1)}
         disabled={currentPage === 1}
-        className="px-3 py-1 rounded border disabled:opacity-40 hover:bg-gray-100"
+        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
       >
-        ‹ Prev
+        Prev
       </button>
 
       {pages.map((p, i) => (
         <button
+          type="button"
           key={i}
           onClick={() => typeof p === 'number' && onPageChange(p)}
           disabled={p === '...'}
-          className={`px-3 py-1 rounded ${
+          className={`min-w-[32px] rounded-lg px-3 py-1.5 text-xs font-medium transition ${
             p === currentPage
-              ? 'bg-green-600 text-white'
+              ? 'bg-emerald-600 text-white shadow-sm'
               : p === '...'
-              ? 'cursor-default'
-              : 'border hover:bg-gray-100'
+                ? 'cursor-default text-slate-400'
+                : 'border border-slate-300 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
           }`}
         >
           {p}
@@ -50,11 +52,12 @@ const Pagination = ({ currentPage, totalPages, onPageChange }: PaginationProps) 
       ))}
 
       <button
+        type="button"
         onClick={() => onPageChange(currentPage + 1)}
         disabled={currentPage === totalPages}
-        className="px-3 py-1 rounded border disabled:opacity-40 hover:bg-gray-100"
+        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
       >
-        Next ›
+        Next
       </button>
     </div>
   );

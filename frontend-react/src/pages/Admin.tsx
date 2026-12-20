@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { getBuyers, getOrders, getPendingOrders, getUnreadAlerts, getTodayProduction } from '../api/api';
+import StatusPill from '../components/StatusPill';
+import { Card, EmptyState, PageHeader, StatCard } from '../components/ui';
 
 const Admin = () => {
   const [stats, setStats] = useState({
@@ -20,18 +22,18 @@ const Admin = () => {
     try {
       try {
         const prodRes = await getTodayProduction();
-        setStats(prev => ({ ...prev, todayProduction: prodRes.data.total_eggs || 0 }));
+        setStats((prev) => ({ ...prev, todayProduction: prodRes.data.total_eggs || 0 }));
       } catch {}
 
       const orderRes = await getPendingOrders();
-      setStats(prev => ({ ...prev, pendingOrders: orderRes.data.length }));
+      setStats((prev) => ({ ...prev, pendingOrders: orderRes.data.length }));
 
       const buyerRes = await getBuyers();
-      setStats(prev => ({ ...prev, activeBuyers: buyerRes.data.filter((b: any) => b.is_active).length }));
+      setStats((prev) => ({ ...prev, activeBuyers: buyerRes.data.filter((b: any) => b.is_active).length }));
       setBuyers(buyerRes.data);
 
       const alertRes = await getUnreadAlerts();
-      setStats(prev => ({ ...prev, unreadAlerts: alertRes.data.length }));
+      setStats((prev) => ({ ...prev, unreadAlerts: alertRes.data.length }));
       setAlerts(alertRes.data);
 
       const allOrders = await getOrders();
@@ -43,109 +45,106 @@ const Admin = () => {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white p-6 rounded-lg shadow border-l-4 border-green-500">
-          <h3 className="text-sm text-gray-500">Today's Production</h3>
-          <p className="text-2xl font-bold text-green-600">{stats.todayProduction}</p>
-        </div>
-        <div className="bg-white p-6 rounded-lg shadow border-l-4 border-yellow-500">
-          <h3 className="text-sm text-gray-500">Pending Orders</h3>
-          <p className="text-2xl font-bold text-yellow-600">{stats.pendingOrders}</p>
-        </div>
-        <div className="bg-white p-6 rounded-lg shadow border-l-4 border-blue-500">
-          <h3 className="text-sm text-gray-500">Active Buyers</h3>
-          <p className="text-2xl font-bold text-blue-600">{stats.activeBuyers}</p>
-        </div>
-        <div className="bg-white p-6 rounded-lg shadow border-l-4 border-red-500">
-          <h3 className="text-sm text-gray-500">Unread Alerts</h3>
-          <p className="text-2xl font-bold text-red-600">{stats.unreadAlerts}</p>
-        </div>
+      <PageHeader title="Admin overview" description="Live snapshot of production, orders, buyers, and alerts." icon="dashboard" />
+
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <StatCard label="Today's production" value={stats.todayProduction} icon="egg" tone="emerald" />
+        <StatCard label="Pending orders" value={stats.pendingOrders} icon="orders" tone="amber" />
+        <StatCard label="Active buyers" value={stats.activeBuyers} icon="buyers" tone="blue" />
+        <StatCard label="Unread alerts" value={stats.unreadAlerts} icon="alerts" tone="red" />
       </div>
 
-      <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-xl font-bold mb-4">🔔 Recent Alerts</h2>
+      <Card className="p-6">
+        <h2 className="mb-4 text-sm font-semibold text-slate-900 dark:text-white">Recent alerts</h2>
         {alerts.length === 0 ? (
-          <p className="text-gray-500">No unread alerts</p>
+          <EmptyState icon="alerts" title="No unread alerts" description="You are all caught up." />
         ) : (
           <div className="space-y-2">
             {alerts.slice(0, 10).map((alert) => (
-              <div key={alert.id} className={`p-3 rounded border-l-4 ${
-                alert.severity === 'CRITICAL' ? 'border-red-500 bg-red-50' :
-                alert.severity === 'WARNING' ? 'border-yellow-500 bg-yellow-50' :
-                'border-blue-500 bg-blue-50'
-              }`}>
-                <div className="flex justify-between">
-                  <span className="font-bold">{alert.title}</span>
-                  <span className="text-xs text-gray-500">{new Date(alert.created_at).toLocaleString()}</span>
+              <div
+                key={alert.id}
+                className={`rounded-xl border border-l-4 p-3 ${
+                  alert.severity === 'CRITICAL'
+                    ? 'border-red-200 border-l-red-500 bg-red-50 dark:border-red-900 dark:bg-red-950/40'
+                    : alert.severity === 'WARNING'
+                      ? 'border-amber-200 border-l-amber-500 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40'
+                      : 'border-blue-200 border-l-blue-500 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/40'
+                }`}
+              >
+                <div className="flex justify-between gap-3">
+                  <span className="text-sm font-semibold text-slate-900 dark:text-white">{alert.title}</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">{new Date(alert.created_at).toLocaleString()}</span>
                 </div>
-                <p className="text-sm text-gray-600">{alert.message}</p>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{alert.message}</p>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </Card>
 
-      <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-xl font-bold mb-4">📋 Recent Orders</h2>
+      <Card className="overflow-hidden">
+        <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Recent orders</h2>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-4 py-2 text-left">#</th>
-                <th className="px-4 py-2 text-left">Buyer</th>
-                <th className="px-4 py-2 text-left">Date</th>
-                <th className="px-4 py-2 text-right">Qty</th>
-                <th className="px-4 py-2 text-right">Total</th>
-                <th className="px-4 py-2 text-left">Status</th>
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                <th className="px-4 py-3">#</th>
+                <th className="px-4 py-3">Buyer</th>
+                <th className="px-4 py-3">Date</th>
+                <th className="px-4 py-3 text-right">Qty</th>
+                <th className="px-4 py-3 text-right">Total</th>
+                <th className="px-4 py-3">Status</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {orders.map((order) => (
-                <tr key={order.id} className="border-t">
-                  <td className="px-4 py-2">#{order.id}</td>
-                  <td className="px-4 py-2">{order.buyer_name || 'Unknown'}</td>
-                  <td className="px-4 py-2">{order.order_date}</td>
-                  <td className="px-4 py-2 text-right">{order.quantity}</td>
-                  <td className="px-4 py-2 text-right">₱{order.total_amount}</td>
-                  <td className="px-4 py-2">
-                    <span className={`px-2 py-1 text-xs rounded ${
-                      order.status === 'COMPLETED' ? 'bg-green-100 text-green-800' :
-                      order.status === 'PENDING' ? 'bg-yellow-100 text-yellow-800' :
-                      'bg-red-100 text-red-800'
-                    }`}>{order.status}</span>
+                <tr key={order.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                  <td className="px-4 py-3 text-slate-700 dark:text-slate-300">#{order.id}</td>
+                  <td className="px-4 py-3 text-slate-700 dark:text-slate-300">{order.buyer_name || 'Unknown'}</td>
+                  <td className="px-4 py-3 text-slate-700 dark:text-slate-300">{order.order_date}</td>
+                  <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-300">{order.quantity}</td>
+                  <td className="px-4 py-3 text-right text-slate-700 dark:text-slate-300">₱{order.total_amount}</td>
+                  <td className="px-4 py-3">
+                    <StatusPill status={order.status} />
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
+      </Card>
 
-      <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-xl font-bold mb-4">👥 Buyers</h2>
+      <Card className="overflow-hidden">
+        <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Buyers</h2>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-4 py-2 text-left">Name</th>
-                <th className="px-4 py-2 text-left">Email</th>
-                <th className="px-4 py-2 text-left">Phone</th>
-                <th className="px-4 py-2 text-center">Active</th>
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                <th className="px-4 py-3">Name</th>
+                <th className="px-4 py-3">Email</th>
+                <th className="px-4 py-3">Phone</th>
+                <th className="px-4 py-3 text-center">Active</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {buyers.map((buyer) => (
-                <tr key={buyer.id} className="border-t">
-                  <td className="px-4 py-2">{buyer.name}</td>
-                  <td className="px-4 py-2">{buyer.email}</td>
-                  <td className="px-4 py-2">{buyer.phone}</td>
-                  <td className="px-4 py-2 text-center">{buyer.is_active ? '✅' : '❌'}</td>
+                <tr key={buyer.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                  <td className="px-4 py-3 text-slate-700 dark:text-slate-300">{buyer.name}</td>
+                  <td className="px-4 py-3 text-slate-700 dark:text-slate-300">{buyer.email}</td>
+                  <td className="px-4 py-3 text-slate-700 dark:text-slate-300">{buyer.phone}</td>
+                  <td className="px-4 py-3 text-center">
+                    <StatusPill status={buyer.is_active ? 'ACTIVE' : 'INACTIVE'} label={buyer.is_active ? 'Active' : 'Inactive'} />
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
+      </Card>
     </div>
   );
 };

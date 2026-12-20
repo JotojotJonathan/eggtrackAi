@@ -50,28 +50,28 @@ const SizeStockGrid = ({
             title={isOutOfStock ? 'Out of stock' : `${availableEggs} eggs available`}
             className={`rounded-xl border p-3 text-left transition ${
               isSelected
-                ? 'border-green-600 bg-green-50 ring-2 ring-green-500/30 dark:border-green-500 dark:bg-green-900/30'
-                : 'border-gray-200 bg-white hover:border-green-400 dark:border-gray-600 dark:bg-gray-800 dark:hover:border-green-500'
+                ? 'border-emerald-600 bg-emerald-50 ring-2 ring-emerald-500/20 dark:border-emerald-500 dark:bg-emerald-950/50'
+                : 'border-slate-200 bg-white hover:border-emerald-400 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-700'
             } ${isDisabled ? 'cursor-not-allowed opacity-45' : 'cursor-pointer'}`}
           >
             <div className="flex items-start justify-between gap-2">
-              <span className="text-sm font-bold text-gray-900 dark:text-white">
+              <span className="text-sm font-bold text-slate-900 dark:text-white">
                 {option.shortLabel}
               </span>
               {isSelected && (
-                <span className="rounded-full bg-green-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                <span className="rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                   Selected
                 </span>
               )}
             </div>
-            <p className="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
               {option.label}
             </p>
             <p
               className={`mt-1 text-[11px] font-medium ${
                 isOutOfStock
                   ? 'text-red-600 dark:text-red-400'
-                  : 'text-green-700 dark:text-green-400'
+                  : 'text-emerald-700 dark:text-emerald-400'
               }`}
             >
               {isOutOfStock

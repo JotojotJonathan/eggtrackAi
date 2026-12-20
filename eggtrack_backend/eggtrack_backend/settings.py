@@ -34,10 +34,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-gz_t^v*hqhk*3eor70lh5kuxe*7_dx#79qx+d1_uz0e3_r2@hi')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.getenv('DEBUG', 'True').strip().lower() in ('1', 'true', 'yes', 'on')
 
 # Allow both localhost and LAN IP
-ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '*']
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv('ALLOWED_HOSTS', '127.0.0.1,localhost,*').split(',')
+    if host.strip()
+]
 
 def get_lan_ip():
     """Get the local network IP of this machine"""
@@ -52,8 +56,8 @@ def get_lan_ip():
         return None
 
 LAN_IP = get_lan_ip()
-print(f"🌐 Local Network IP detected: {LAN_IP}")
-print(f"📱 Access from phone at: http://{LAN_IP}:8000/api/")
+print(f"Local Network IP detected: {LAN_IP}")
+print(f"Access from phone at: http://{LAN_IP}:8000/api/")
 
 # Application definition
 
@@ -154,7 +158,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Asia/Manila'
 
 USE_I18N = True
 
@@ -166,6 +170,9 @@ USE_TZ = True
 STATIC_URL = 'static/'
 STATICFILES_DIRS = []
 STATIC_ROOT = '/app/static'
+
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
 
 # ============================================================
 # CORS & CSRF SETTINGS (for phone access via LAN)

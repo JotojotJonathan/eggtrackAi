@@ -1,10 +1,20 @@
-from decimal import Decimal, InvalidOperation
+﻿from decimal import Decimal, InvalidOperation
+import math
+import os
+import re
+import threading
 
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
-from django.db import transaction
+from rest_framework.exceptions import PermissionDenied
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from django.http import Http404
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from datetime import datetime, timedelta
@@ -37,6 +47,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from . import ai_engine
+from .alerts_service import check_low_stock
 
 # Inventory service imports
 from .inventory_service import (
@@ -67,6 +78,20 @@ from .notifications_service import (
     notify_user,
     notify_role,
 )
+
+
+def _safe_overcommitment_check():
+    try:
+        ai_engine.check_order_overcommitment()
+    except Exception as e:
+        print(f"Overcommitment check error: {e}")
+
+
+def _safe_low_stock_check():
+    try:
+        check_low_stock()
+    except Exception as e:
+        print(f"Low stock check error: {e}")
 
 
 def user_is_admin(user):
@@ -117,29 +142,100 @@ from .geocode import geocode_buyer
 class BuyerViewSet(viewsets.ModelViewSet):
     queryset = Buyer.objects.all()
     serializer_class = BuyerSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [IsAdminRole]
 
     def perform_create(self, serializer):
         """Auto-geocode when creating a buyer"""
         buyer = serializer.save()
-        geocode_buyer(buyer)
+        try:
+            geocode_buyer(buyer)
+        except Exception as e:
+            print(f"Geocode error: {e}")
 
     def perform_update(self, serializer):
-        """Re-geocode if address changes"""
+        """Re-geocode when structured address changes"""
+        address_fields = ('province', 'municipality', 'barangay', 'purok', 'landmark', 'address')
+        instance = serializer.instance
+        address_changed = any(
+            field in serializer.validated_data
+            and str(serializer.validated_data.get(field) or '').strip()
+            != str(getattr(instance, field) or '').strip()
+            for field in address_fields
+        )
         buyer = serializer.save()
-        if buyer.address and (not buyer.latitude or not buyer.longitude):
-            geocode_buyer(buyer)
+        if address_changed:
+            buyer.latitude = None
+            buyer.longitude = None
+            buyer.location_source = 'AUTO'
+            buyer.save(update_fields=['latitude', 'longitude', 'location_source'])
+            try:
+                geocode_buyer(buyer)
+            except Exception as e:
+                print(f"Geocode error: {e}")
+        elif (
+            (buyer.latitude is None or buyer.longitude is None)
+            and buyer.location_source != 'MANUAL'
+        ):
+            try:
+                geocode_buyer(buyer)
+            except Exception as e:
+                print(f"Geocode error: {e}")
+
+    @action(detail=True, methods=['post'])
+    def set_location(self, request, pk=None):
+        """Set an exact manually pinned location for a buyer"""
+        buyer = get_object_or_404(Buyer, pk=pk)
+        try:
+            latitude = float(request.data.get('latitude'))
+            longitude = float(request.data.get('longitude'))
+        except (TypeError, ValueError):
+            return Response(
+                {'error': 'Valid latitude and longitude are required'},
+                status=400,
+            )
+
+        if (
+            not math.isfinite(latitude)
+            or not math.isfinite(longitude)
+            or not -90 <= latitude <= 90
+            or not -180 <= longitude <= 180
+        ):
+            return Response(
+                {'error': 'Latitude must be -90 to 90 and longitude -180 to 180'},
+                status=400,
+            )
+
+        buyer.latitude = latitude
+        buyer.longitude = longitude
+        buyer.location_source = 'MANUAL'
+        buyer.save(update_fields=['latitude', 'longitude', 'location_source'])
+        return Response({
+            'status': 'Location pinned',
+            'id': buyer.id,
+            'latitude': buyer.latitude,
+            'longitude': buyer.longitude,
+            'location_source': buyer.location_source,
+        })
 
     @action(detail=False, methods=['post'])
     def geocode_all(self, request):
-        """Bulk geocode all buyers without coordinates"""
-        buyers = Buyer.objects.filter(latitude__isnull=True) | Buyer.objects.filter(longitude__isnull=True)
+        """Bulk geocode buyers without coordinates, or force auto locations"""
+        force_value = request.data.get('force', request.query_params.get('force'))
+        force = str(force_value).lower() in ('1', 'true', 'yes')
+        if force:
+            buyers = Buyer.objects.filter(location_source='AUTO')
+        else:
+            buyers = Buyer.objects.filter(
+                Q(latitude__isnull=True) | Q(longitude__isnull=True)
+            ).exclude(location_source='MANUAL')
+        buyer_list = list(buyers)
         count = 0
-        for buyer in buyers:
-            if geocode_buyer(buyer):
+        for index, buyer in enumerate(buyer_list):
+            if geocode_buyer(buyer, force=force):
                 count += 1
-            time.sleep(1)  # Rate limit for Nominatim
-        return Response({'geocoded': count, 'total': buyers.count()})
+            if index < len(buyer_list) - 1:
+                time.sleep(1)
+        return Response({'geocoded': count, 'total': len(buyer_list)})
 
 
 # ============================================================
@@ -149,7 +245,7 @@ class BuyerViewSet(viewsets.ModelViewSet):
 class ProductionViewSet(viewsets.ModelViewSet):
     queryset = Production.objects.prefetch_related('size_counts')
     serializer_class = ProductionSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [IsAuthenticated]
 
     def perform_create(self, serializer):
         production = serializer.save()
@@ -162,17 +258,15 @@ class ProductionViewSet(viewsets.ModelViewSet):
 
         # Auto-generate forecast
         try:
-            from .ai_service import save_forecast
-            save_forecast()
+            ai_engine.generate_daily_forecast()
         except Exception as e:
             print(f"Forecast error: {e}")
 
         # Check for anomalies
         try:
-            from .ai_service import detect_anomaly
-            result = detect_anomaly(production)
-            if result and result.get('is_anomaly'):
-                print(f"⚠️ Anomaly detected: {result}")
+            result = ai_engine.detect_anomaly()
+            if result and result.get('detected'):
+                print(f"Anomaly detected: {result}")
         except Exception as e:
             print(f"Anomaly error: {e}")
 
@@ -247,94 +341,211 @@ class ProductionViewSet(viewsets.ModelViewSet):
 class OrderViewSet(viewsets.ModelViewSet):
     queryset = Order.objects.select_related('buyer').prefetch_related('payments')
     serializer_class = OrderSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        user = self.request.user
+        if user_is_admin(user):
+            return queryset
+        if getattr(getattr(user, 'profile', None), 'role', None) == 'BUYER':
+            return queryset.filter(
+                Q(buyer__user=user) | Q(buyer__email__iexact=user.email)
+            )
+        return queryset.none()
 
     def perform_create(self, serializer):
+        user = self.request.user
+        if getattr(getattr(user, 'profile', None), 'role', None) == 'BUYER':
+            buyer = serializer.validated_data.get('buyer')
+            owns_buyer = bool(
+                buyer and (
+                    buyer.user_id == user.id
+                    or (buyer.email and user.email and buyer.email.lower() == user.email.lower())
+                )
+            )
+            if not owns_buyer:
+                raise PermissionDenied('You can only place orders for your own buyer profile')
         order = serializer.save()
         # Notify admins & delivery staff
         try:
             on_order_placed(order)
         except Exception as e:
             print(f"Notification error: {e}")
+        _safe_overcommitment_check()
 
     @action(detail=False, methods=['get'])
     def pending(self, request):
-        orders = Order.objects.filter(status='PENDING')
+        orders = self.get_queryset().filter(status='PENDING')
         serializer = self.get_serializer(orders, many=True)
         return Response(serializer.data)
 
     @action(detail=True, methods=['post'], permission_classes=[IsAdminRole])
     def approve(self, request, pk=None):
-        """Approve order AND create delivery record"""
-        order = self.get_object()
-
-        if order.status != 'PENDING':
-            return Response(
-                {'error': 'Only pending orders can be approved'},
-                status=400
-            )
-
-        # Check inventory
-        if not reserve_eggs_for_order(order):
-            return Response(
-                {'error': 'Not enough eggs in inventory to fulfill this order'},
-                status=400
-            )
-
-        order.status = 'APPROVED'
-        order.save()
-
-        # Auto-create delivery
-        Delivery.objects.create(
-            order=order,
-            delivery_date=timezone.now() + timedelta(days=1),
-            status='PENDING',
-        )
-
-        # Notify buyer
+        """Approve order AND create delivery record atomically"""
         try:
-            on_order_approved(order)
-        except Exception as e:
-            print(f"Notification error: {e}")
+            with transaction.atomic():
+                order = get_object_or_404(
+                    Order.objects.select_for_update().select_related('buyer'),
+                    pk=pk,
+                )
 
-        return Response({'status': 'Order approved, eggs reserved'})
+                if order.status != 'PENDING':
+                    return Response(
+                        {'error': 'Only pending orders can be approved'},
+                        status=400
+                    )
+
+                if not reserve_eggs_for_order(order):
+                    transaction.set_rollback(True)
+                    return Response(
+                        {'error': 'Not enough eggs in inventory to fulfill this order'},
+                        status=400
+                    )
+
+                order.status = 'APPROVED'
+                order.save()
+
+                if not Delivery.objects.filter(order=order).exists():
+                    delivery_dt = timezone.make_aware(
+                        datetime.combine(order.delivery_date, datetime.min.time()),
+                        timezone.get_current_timezone(),
+                    )
+                    Delivery.objects.create(
+                        order=order,
+                        delivery_date=delivery_dt,
+                        status='PENDING',
+                    )
+
+                try:
+                    on_order_approved(order)
+                except Exception as e:
+                    print(f"Notification error: {e}")
+
+            _safe_low_stock_check()
+            _safe_overcommitment_check()
+            return Response({'status': 'Order approved, eggs reserved'})
+        except Http404:
+            raise
+        except Exception as e:
+            return Response({'error': str(e)}, status=400)
 
     @action(detail=True, methods=['post'], permission_classes=[IsAdminRole])
     def reject(self, request, pk=None):
-        order = self.get_object()
-
-        if order.status in ('COMPLETED', 'CANCELLED'):
-            return Response(
-                {'error': 'Completed or cancelled orders cannot be rejected'},
-                status=400
-            )
-
-        old_status = order.status
-        order.status = 'CANCELLED'
-        order.save()
-
-        # Release reserved eggs if they were reserved
-        if old_status in ('APPROVED', 'IN_DELIVERY'):
-            release_reserved_eggs(order)
-
-        # Notify buyer
         try:
-            on_order_rejected(order)
-        except Exception as e:
-            print(f"Notification error: {e}")
+            with transaction.atomic():
+                order = get_object_or_404(
+                    Order.objects.select_for_update().select_related('buyer'),
+                    pk=pk,
+                )
 
-        return Response({'status': 'Order cancelled'})
+                if order.status in ('COMPLETED', 'CANCELLED'):
+                    return Response(
+                        {'error': 'Completed or cancelled orders cannot be rejected'},
+                        status=400
+                    )
+
+                reason = str(
+                    request.data.get('cancellation_reason')
+                    or request.data.get('reason')
+                    or ''
+                ).strip()
+                if not reason:
+                    return Response(
+                        {'error': 'Cancellation reason is required'},
+                        status=400
+                    )
+
+                old_status = order.status
+                order.status = 'CANCELLED'
+                order.cancellation_reason = reason
+                order.cancelled_at = timezone.now()
+                order.cancelled_by = request.user
+                order.save()
+
+                if old_status in ('APPROVED', 'IN_DELIVERY'):
+                    release_reserved_eggs(order)
+
+                order.deliveries.filter(
+                    status__in=['PENDING', 'IN_TRANSIT']
+                ).update(
+                    status='FAILED',
+                    failure_reason=f'Order cancelled: {reason}',
+                    updated_at=timezone.now(),
+                )
+
+                try:
+                    on_order_rejected(order)
+                except Exception as e:
+                    print(f"Notification error: {e}")
+
+            _safe_overcommitment_check()
+            return Response({
+                'status': 'Order cancelled',
+                'cancellation_reason': reason,
+            })
+        except Http404:
+            raise
+        except Exception as e:
+            return Response({'error': str(e)}, status=400)
 
     @action(detail=True, methods=['post'], permission_classes=[IsAdminRole])
     def update_payment(self, request, pk=None):
-        """Update payment status"""
-        order = self.get_object()
-        order.payment_status = request.data.get('payment_status', order.payment_status)
-        order.payment_method = request.data.get('payment_method', order.payment_method)
-        order.payment_reference = request.data.get('payment_reference', order.payment_reference)
-        order.amount_paid = request.data.get('amount_paid', order.amount_paid)
-        order.save()
-        return Response({'status': 'Payment updated'})
+        """Update payment method/reference and add a ledger payment for increases."""
+        try:
+            with transaction.atomic():
+                order = get_object_or_404(Order.objects.select_for_update(), pk=pk)
+                method = request.data.get('payment_method', order.payment_method)
+                if method not in dict(Order.PAYMENT_METHODS):
+                    return Response({'error': 'Invalid payment method'}, status=400)
+
+                try:
+                    new_amount = Decimal(str(request.data.get('amount_paid', order.amount_paid)))
+                except (InvalidOperation, TypeError, ValueError):
+                    return Response({'error': 'Invalid amount_paid'}, status=400)
+
+                if not new_amount.is_finite() or new_amount < 0:
+                    return Response({'error': 'Invalid amount_paid'}, status=400)
+
+                delta = new_amount - Decimal(str(order.amount_paid or 0))
+                if delta < 0:
+                    return Response(
+                        {'error': 'Use the payment ledger to adjust payments downward'},
+                        status=400,
+                    )
+                if new_amount > Decimal(str(order.total_amount or 0)):
+                    return Response(
+                        {'error': 'Payments cannot exceed the order total'},
+                        status=400,
+                    )
+
+                order.payment_method = method
+                order.payment_reference = request.data.get(
+                    'payment_reference', order.payment_reference
+                )
+                order.save(update_fields=['payment_method', 'payment_reference'])
+
+                if delta > 0:
+                    record_payment(
+                        order,
+                        amount=delta,
+                        method=method,
+                        reference=order.payment_reference,
+                        recorded_by=request.user,
+                    )
+                else:
+                    from .payment_service import recalculate_order_payment
+                    recalculate_order_payment(order)
+
+            return Response({
+                'status': 'Payment updated',
+                'amount_paid': str(order.amount_paid),
+                'payment_status': order.payment_status,
+            })
+        except ValueError as e:
+            return Response({'error': str(e)}, status=400)
+        except Exception as e:
+            return Response({'error': str(e)}, status=400)
 
 
 def _parse_paid_at(value):
@@ -429,31 +640,108 @@ def order_payment_detail(request, order_id, payment_id):
 class DeliveryViewSet(viewsets.ModelViewSet):
     queryset = Delivery.objects.select_related('order', 'order__buyer', 'delivery_staff')
     serializer_class = DeliverySerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        user = self.request.user
+        if user_is_admin(user):
+            return queryset
+        if getattr(getattr(user, 'profile', None), 'role', None) == 'DELIVERY':
+            return queryset.filter(delivery_staff=user)
+        return queryset.none()
 
     @action(detail=True, methods=['post'])
     def mark_delivered(self, request, pk=None):
-        """Mark as delivered with photo proof and signature"""
-        delivery = self.get_object()
-
-        # Handle photo
-        if 'photo_proof' in request.FILES:
-            delivery.photo_proof = request.FILES['photo_proof']
-
-        # Handle signature (base64 string)
-        if 'signature_data' in request.data:
-            delivery.signature_data = request.data['signature_data']
-
-        delivery.mark_as_delivered()
-
-        # Update inventory + notify buyer
+        """Mark as delivered with photo proof and optional payment"""
         try:
-            inventory_mark_delivered(delivery.order)
-            on_order_delivered(delivery.order)
-        except Exception as e:
-            print(f"Error: {e}")
+            with transaction.atomic():
+                delivery = self.get_object()
+                order = Order.objects.select_for_update().get(pk=delivery.order_id)
 
-        return Response({'status': 'Delivery marked as delivered'})
+                if 'photo_proof' in request.FILES:
+                    delivery.photo_proof = request.FILES['photo_proof']
+
+                raw_amount = request.data.get('amount_paid')
+                raw_method = request.data.get('payment_method')
+                raw_reference = request.data.get('payment_reference')
+                has_payment_fields = (
+                    raw_amount not in (None, '')
+                    or raw_method not in (None, '')
+                    or raw_reference not in (None, '')
+                )
+
+                if has_payment_fields:
+                    method = raw_method or order.payment_method
+                    if method not in dict(Order.PAYMENT_METHODS):
+                        raise ValueError('Invalid payment method')
+
+                    reference = (
+                        str(raw_reference).strip()
+                        if raw_reference is not None
+                        else order.payment_reference
+                    )
+                    if len(reference) > 100:
+                        raise ValueError('Payment reference is too long')
+
+                    if raw_amount in (None, ''):
+                        new_amount = Decimal(str(order.amount_paid or 0))
+                    else:
+                        try:
+                            new_amount = Decimal(str(raw_amount))
+                        except (InvalidOperation, TypeError, ValueError):
+                            raise ValueError('Invalid amount_paid')
+                        if not new_amount.is_finite() or new_amount < 0:
+                            raise ValueError('Invalid amount_paid')
+                        try:
+                            if new_amount != new_amount.quantize(Decimal('0.01')):
+                                raise ValueError('Invalid amount_paid')
+                        except InvalidOperation:
+                            raise ValueError('Invalid amount_paid')
+
+                    total_amount = Decimal(str(order.total_amount or 0))
+                    if new_amount > total_amount:
+                        raise ValueError('Amount paid cannot exceed the order total')
+
+                    current_amount = Decimal(str(order.amount_paid or 0))
+                    delta = new_amount - current_amount
+                    if delta < 0:
+                        raise ValueError(
+                            'Use the payment ledger to adjust payments downward'
+                        )
+
+                    order.payment_method = method
+                    order.payment_reference = reference
+                    order.save(update_fields=['payment_method', 'payment_reference'])
+
+                    if delta > 0:
+                        record_payment(
+                            order,
+                            amount=delta,
+                            method=method,
+                            reference=reference,
+                            recorded_by=request.user,
+                        )
+                    else:
+                        from .payment_service import recalculate_order_payment
+                        recalculate_order_payment(order)
+
+                delivery.order = order
+                delivery.mark_as_delivered()
+
+            # Update inventory + notify buyer
+            try:
+                inventory_mark_delivered(delivery.order)
+                on_order_delivered(delivery.order)
+            except Exception as e:
+                print(f"Error: {e}")
+
+            return Response({
+                'status': 'Delivery marked as delivered',
+                'delivery': DeliverySerializer(delivery).data,
+            })
+        except ValueError as e:
+            return Response({'error': str(e)}, status=400)
 
     @action(detail=True, methods=['post'])
     def mark_failed(self, request, pk=None):
@@ -493,7 +781,7 @@ class DeliveryViewSet(viewsets.ModelViewSet):
                     'DELIVERY_ASSIGNED',
                     'New Delivery Assigned',
                     f"You've been assigned to Order #{delivery.order.id}",
-                    link=f"/delivery/{delivery.id}",
+                    link='/delivery',
                 )
             except Exception as e:
                 print(f"Notification error: {e}")
@@ -507,7 +795,7 @@ class DeliveryViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'])
     def pending_deliveries(self, request):
-        deliveries = Delivery.objects.filter(status__in=['PENDING', 'IN_TRANSIT'])
+        deliveries = self.get_queryset().filter(status__in=['PENDING', 'IN_TRANSIT'])
         serializer = self.get_serializer(deliveries, many=True)
         return Response(serializer.data)
 
@@ -516,14 +804,14 @@ class DeliveryViewSet(viewsets.ModelViewSet):
         """Get deliveries assigned to current staff"""
         if not request.user.is_authenticated:
             return Response({'error': 'Not authenticated'}, status=401)
-        deliveries = Delivery.objects.filter(delivery_staff=request.user)
+        deliveries = self.get_queryset().filter(delivery_staff=request.user)
         serializer = self.get_serializer(deliveries, many=True)
         return Response(serializer.data)
 
     @action(detail=False, methods=['get'])
     def today_deliveries(self, request):
         today = timezone.now().date()
-        deliveries = Delivery.objects.filter(delivery_date__date=today)
+        deliveries = self.get_queryset().filter(delivery_date__date=today)
         serializer = self.get_serializer(deliveries, many=True)
         return Response(serializer.data)
 
@@ -533,9 +821,9 @@ class DeliveryViewSet(viewsets.ModelViewSet):
 # ============================================================
 
 class DeliveryRatingViewSet(viewsets.ModelViewSet):
-    queryset = DeliveryRating.objects.all()
+    queryset = DeliveryRating.objects.select_related('delivery', 'delivery__order')
     serializer_class = DeliveryRatingSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [IsAuthenticated]
 
     @action(detail=False, methods=['get'])
     def for_delivery(self, request):
@@ -567,7 +855,7 @@ class DeliveryRatingViewSet(viewsets.ModelViewSet):
 class AlertViewSet(viewsets.ModelViewSet):
     queryset = Alert.objects.all()
     serializer_class = AlertSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [IsAdminRole]
 
     @action(detail=False, methods=['get'])
     def unread(self, request):
@@ -596,13 +884,12 @@ class AlertViewSet(viewsets.ModelViewSet):
 class AIForecastViewSet(viewsets.ModelViewSet):
     queryset = AIForecast.objects.all()
     serializer_class = AIForecastSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [IsAuthenticated]
 
-    @action(detail=False, methods=['post'])
+    @action(detail=False, methods=['post'], permission_classes=[IsAdminRole])
     def generate(self, request):
         """Generate a new forecast using AI"""
-        from .ai_service import save_forecast
-        forecast = save_forecast()
+        forecast = ai_engine.generate_daily_forecast()
 
         if forecast:
             serializer = self.get_serializer(forecast)
@@ -633,9 +920,9 @@ class AIForecastViewSet(viewsets.ModelViewSet):
 # ============================================================
 
 class UserViewSet(viewsets.ModelViewSet):
-    queryset = User.objects.all()
+    queryset = User.objects.select_related('profile').all()
     serializer_class = UserSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [IsAdminRole]
 
     @action(detail=False, methods=['get'])
     def workers(self, request):
@@ -652,6 +939,24 @@ class UserViewSet(viewsets.ModelViewSet):
             for u in users
         ]
         return Response(data)
+
+    @action(detail=True, methods=['post'])
+    def reset_password(self, request, pk=None):
+        """Admin resets a user's password to a new temporary password"""
+        user = self.get_object()
+        new_password = str(request.data.get('new_password', ''))
+        if not new_password:
+            return Response({'error': 'new_password is required'}, status=400)
+        try:
+            validate_password(new_password, user=user)
+        except ValidationError as e:
+            return Response({'error': ' '.join(e.messages)}, status=400)
+        user.set_password(new_password)
+        user.save(update_fields=['password'])
+        return Response({
+            'status': 'password reset',
+            'user_id': user.id,
+        })
 
     @action(detail=False, methods=['post'], permission_classes=[IsAdminRole])
     def create_user(self, request):
@@ -693,21 +998,131 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 # CURRENT AUTHENTICATED USER
 # ============================================================
 
-@api_view(['GET'])
+@api_view(['GET', 'PATCH'])
 @permission_classes([IsAuthenticated])
 def get_current_user(request):
     user = request.user
 
+    if request.method == 'PATCH':
+        email = str(request.data.get('email', '')).strip().lower()
+        if not email:
+            return Response({'error': 'Email is required'}, status=400)
+        try:
+            validate_email(email)
+        except ValidationError:
+            return Response({'error': 'Invalid email address'}, status=400)
+
+        if User.objects.filter(email__iexact=email).exclude(pk=user.pk).exists():
+            return Response({'error': 'Email already registered'}, status=400)
+
+        buyer = getattr(user, 'buyer_profile', None)
+        if buyer and Buyer.objects.filter(email__iexact=email).exclude(pk=buyer.pk).exists():
+            return Response({'error': 'Email already registered as buyer'}, status=400)
+
+        try:
+            with transaction.atomic():
+                user.email = email
+                user.save(update_fields=['email'])
+                if buyer:
+                    buyer.email = email
+                    buyer.save(update_fields=['email'])
+        except IntegrityError:
+            return Response({'error': 'Email already registered'}, status=400)
+
+    profile = getattr(user, 'profile', None)
     return Response({
         'id': user.id,
         'username': user.username,
         'email': user.email,
-        'role': (
-            user.profile.role
-            if hasattr(user, 'profile')
-            else 'WORKER'
+        'role': profile.role if profile else 'WORKER',
+        'phone': profile.phone if profile else '',
+        'avatar_url': (
+            profile.avatar.url
+            if profile and profile.avatar
+            else None
         ),
     })
+
+
+def _validate_avatar_file(uploaded_file):
+    if uploaded_file is None:
+        return 'Avatar file is required'
+    if uploaded_file.size > 2 * 1024 * 1024:
+        return 'Avatar must be 2MB or smaller'
+
+    extension = os.path.splitext(str(uploaded_file.name))[1].lower()
+    if extension not in ('.jpg', '.jpeg', '.png', '.webp'):
+        return 'Avatar must be a JPG, PNG, or WEBP image'
+    content_type = str(getattr(uploaded_file, 'content_type', '') or '').lower()
+    if content_type and not content_type.startswith('image/'):
+        return 'Avatar must be an image file'
+
+    header = uploaded_file.read(16)
+    uploaded_file.seek(0)
+    if extension in ('.jpg', '.jpeg'):
+        valid = header.startswith(b'\xff\xd8\xff')
+    elif extension == '.png':
+        valid = header.startswith(b'\x89PNG\r\n\x1a\n')
+    else:
+        valid = (
+            len(header) >= 12
+            and header[:4] == b'RIFF'
+            and header[8:12] == b'WEBP'
+        )
+    if not valid:
+        return 'Avatar file content does not match its image type'
+    return None
+
+
+@api_view(['POST', 'DELETE'])
+@permission_classes([IsAuthenticated])
+def user_avatar(request):
+    user = request.user
+    profile = getattr(user, 'profile', None)
+    if profile is None:
+        profile = UserProfile.objects.create(user=user, role='WORKER')
+
+    if request.method == 'DELETE':
+        if profile.avatar:
+            profile.avatar.delete(save=False)
+            profile.avatar = None
+            profile.save(update_fields=['avatar'])
+        return Response({'avatar_url': None})
+
+    uploaded_file = request.FILES.get('avatar')
+    error = _validate_avatar_file(uploaded_file)
+    if error:
+        return Response({'error': error}, status=400)
+
+    if profile.avatar:
+        profile.avatar.delete(save=False)
+    profile.avatar.save(uploaded_file.name, uploaded_file, save=True)
+    return Response({'avatar_url': profile.avatar.url})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def change_password(request):
+    old_password = str(request.data.get('old_password', ''))
+    new_password = str(request.data.get('new_password', ''))
+
+    if not old_password or not new_password:
+        return Response(
+            {'error': 'old_password and new_password are required'},
+            status=400,
+        )
+
+    if not request.user.check_password(old_password):
+        return Response({'error': 'Current password is incorrect'}, status=400)
+
+    try:
+        validate_password(new_password, user=request.user)
+    except ValidationError as e:
+        return Response({'error': ' '.join(e.messages)}, status=400)
+
+    request.user.set_password(new_password)
+    request.user.save(update_fields=['password'])
+    return Response({'status': 'password changed'})
 
 
 # ============================================================
@@ -715,7 +1130,7 @@ def get_current_user(request):
 # ============================================================
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAdminRole])
 def run_ai_tasks(request):
     """Manually trigger all AI tasks"""
     results = ai_engine.run_all_ai_tasks()
@@ -723,7 +1138,7 @@ def run_ai_tasks(request):
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def get_prediction(request):
     """Get tomorrow's production prediction"""
     prediction = ai_engine.predict_tomorrow_production()
@@ -735,7 +1150,7 @@ def get_prediction(request):
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def check_anomaly(request):
     """Check for anomalies in production"""
     result = ai_engine.detect_anomaly()
@@ -743,7 +1158,7 @@ def check_anomaly(request):
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def check_overcommitment(request):
     """Check for order overcommitment"""
     result = ai_engine.check_order_overcommitment()
@@ -751,7 +1166,7 @@ def check_overcommitment(request):
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAdminRole])
 def get_reports(request):
     """Get analytics data for reports"""
     end_date = timezone.now().date()
@@ -767,9 +1182,10 @@ def get_reports(request):
         for p in productions
     ]
 
-    # Sales trend (completed orders)
+    # Sales trend (completed orders only)
     orders = Order.objects.filter(
-        order_date__range=[start_date, end_date]
+        order_date__range=[start_date, end_date],
+        status='COMPLETED',
     ).order_by('order_date')
 
     sales_data = {}
@@ -796,7 +1212,7 @@ def get_reports(request):
 # ============================================================
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def get_inventory(request):
     """Get current stock levels"""
     stock = get_current_stock()
@@ -840,14 +1256,15 @@ def adjust_inventory(request):
     except ValueError as e:
         return Response({'error': str(e)}, status=400)
 
+    _safe_low_stock_check()
     return Response(InventoryItemSerializer(item).data)
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def get_inventory_history(request):
     """Get inventory history (last 30 days)"""
-    inventory = Inventory.objects.prefetch_related('items').all()[:30]
+    inventory = Inventory.objects.prefetch_related('items').order_by('-date')[:30]
     data = [
         {
             'date': str(i.date),
@@ -864,11 +1281,62 @@ def get_inventory_history(request):
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def get_stock_logs(request):
-    """Get recent stock activity logs"""
-    logs = StockLog.objects.select_related('inventory').all()[:50]
-    return Response(StockLogSerializer(logs, many=True).data)
+    """Get recent stock activity logs with optional filters"""
+    logs = StockLog.objects.select_related('inventory').all()
+
+    action_filter = request.query_params.get('action')
+    if action_filter:
+        logs = logs.filter(action=action_filter)
+
+    egg_size = request.query_params.get('egg_size')
+    if egg_size:
+        logs = logs.filter(egg_size=egg_size)
+
+    grade = request.query_params.get('grade')
+    if grade:
+        logs = logs.filter(grade=grade)
+
+    date_from = request.query_params.get('date_from')
+    if date_from:
+        parsed = parse_date(date_from)
+        if parsed:
+            logs = logs.filter(created_at__date__gte=parsed)
+
+    date_to = request.query_params.get('date_to')
+    if date_to:
+        parsed = parse_date(date_to)
+        if parsed:
+            logs = logs.filter(created_at__date__lte=parsed)
+
+    search = request.query_params.get('search')
+    if search:
+        logs = logs.filter(
+            Q(reference__icontains=search) |
+            Q(notes__icontains=search) |
+            Q(egg_size__icontains=search) |
+            Q(grade__icontains=search)
+        )
+
+    total = logs.count()
+
+    try:
+        limit = int(request.query_params.get('limit', 50))
+    except (TypeError, ValueError):
+        limit = 50
+    try:
+        offset = int(request.query_params.get('offset', 0))
+    except (TypeError, ValueError):
+        offset = 0
+
+    limit = max(1, min(limit, 200))
+    offset = max(0, offset)
+
+    logs = logs.order_by('-created_at', '-id')[offset:offset + limit]
+    response = Response(StockLogSerializer(logs, many=True).data)
+    response['X-Total-Count'] = str(total)
+    return response
 
 
 # ============================================================
@@ -928,77 +1396,105 @@ def mark_all_notifications_read(request):
 # BUYER SELF-REGISTRATION (NEW)
 # ============================================================
 
+def _geocode_buyer_async(buyer_id):
+    def worker():
+        from django.db import close_old_connections
+        close_old_connections()
+        try:
+            buyer = Buyer.objects.get(pk=buyer_id)
+            geocode_buyer(buyer)
+        except Exception as e:
+            print(f"Geocode error: {e}")
+        finally:
+            close_old_connections()
+
+    threading.Thread(target=worker, daemon=True).start()
+
+
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def register_buyer(request):
     """Public buyer registration with full info"""
     data = request.data
-    
-    # Validate required fields
+
     required = ['username', 'password', 'email', 'name', 'phone', 'province', 'municipality', 'barangay']
     for field in required:
-        if not data.get(field):
+        if not str(data.get(field, '')).strip():
             return Response({'error': f'{field} is required'}, status=400)
-    
-    # Check if username/email exists
-    if User.objects.filter(username=data['username']).exists():
-        return Response({'error': 'Username already taken'}, status=400)
-    
-    if User.objects.filter(email=data['email']).exists():
-        return Response({'error': 'Email already registered'}, status=400)
-    
-    if Buyer.objects.filter(email=data['email']).exists():
-        return Response({'error': 'Email already registered as buyer'}, status=400)
-    
+
+    username = str(data['username']).strip()
+    email = str(data['email']).strip().lower()
+    phone = str(data['phone']).strip()
+
+    if len(username) < 3 or len(username) > 150:
+        return Response({'error': 'Username must be 3-150 characters'}, status=400)
+    if not re.fullmatch(r'[A-Za-z0-9_.@+-]+', username):
+        return Response({'error': 'Username contains invalid characters'}, status=400)
+
     try:
-        # Create User
-        user = User.objects.create_user(
-            username=data['username'],
-            password=data['password'],
-            email=data['email'],
-        )
-        UserProfile.objects.create(user=user, role='BUYER')
-        
-        # Create Buyer profile
-        buyer = Buyer.objects.create(
-            name=data['name'],
-            email=data['email'],
-            phone=data['phone'],
-            province=data.get('province', ''),
-            municipality=data.get('municipality', ''),
-            barangay=data.get('barangay', ''),
-            purok=data.get('purok', ''),
-            landmark=data.get('landmark', ''),
-            is_active=True,
-        )
-        
-        # Auto-geocode
-        try:
-            geocode_buyer(buyer)
-        except Exception as e:
-            print(f"Geocode error: {e}")
-        
-        # Send welcome notification
-        try:
-            notify_user(
-                user,
-                'SYSTEM',
-                '🎉 Welcome to EggTrack AI!',
-                f'Hi {buyer.name}! Your account is now active. Start ordering fresh eggs today!',
-                link='/buyer',
+        validate_email(email)
+    except ValidationError:
+        return Response({'error': 'Invalid email address'}, status=400)
+
+    if not re.fullmatch(r'[0-9+\-\s()]{7,20}', phone):
+        return Response({'error': 'Invalid phone number'}, status=400)
+
+    try:
+        validate_password(str(data['password']))
+    except ValidationError as e:
+        return Response({'error': ' '.join(e.messages)}, status=400)
+
+    if User.objects.filter(username__iexact=username).exists():
+        return Response({'error': 'Username already taken'}, status=400)
+    if User.objects.filter(email__iexact=email).exists():
+        return Response({'error': 'Email already registered'}, status=400)
+    if Buyer.objects.filter(email__iexact=email).exists():
+        return Response({'error': 'Email already registered as buyer'}, status=400)
+
+    try:
+        with transaction.atomic():
+            user = User.objects.create_user(
+                username=username,
+                password=str(data['password']),
+                email=email,
             )
-        except Exception as e:
-            print(f"Notification error: {e}")
-        
-        return Response({
-            'status': 'registered',
-            'user_id': user.id,
-            'buyer_id': buyer.id,
-            'username': user.username,
-        }, status=201)
-        
+            UserProfile.objects.create(user=user, role='BUYER')
+            buyer = Buyer.objects.create(
+                user=user,
+                name=str(data['name']).strip(),
+                email=email,
+                phone=phone,
+                province=str(data.get('province', '')).strip(),
+                municipality=str(data.get('municipality', '')).strip(),
+                barangay=str(data.get('barangay', '')).strip(),
+                purok=str(data.get('purok', '')).strip(),
+                landmark=str(data.get('landmark', '')).strip(),
+                is_active=True,
+            )
+    except IntegrityError:
+        return Response({'error': 'Account already exists'}, status=400)
     except Exception as e:
         return Response({'error': str(e)}, status=400)
+
+    _geocode_buyer_async(buyer.id)
+
+    try:
+        notify_user(
+            user,
+            'SYSTEM',
+            'Welcome to EggTrack AI!',
+            f'Hi {buyer.name}! Your account is now active. Start ordering fresh eggs today!',
+            link='/buyer',
+        )
+    except Exception as e:
+        print(f"Notification error: {e}")
+
+    return Response({
+        'status': 'registered',
+        'user_id': user.id,
+        'buyer_id': buyer.id,
+        'username': user.username,
+    }, status=201)
 
 
 # ============================================================
@@ -1010,70 +1506,105 @@ def register_buyer(request):
 def create_staff_account(request):
     """Admin creates a worker/delivery/admin account with complete info"""
     data = request.data
-    
-    required = ['username', 'password', 'name', 'role']
-    for field in required:
-        if not data.get(field):
-            return Response({'error': f'{field} is required'}, status=400)
-    
-    if data['role'] not in ['WORKER', 'DELIVERY', 'ADMIN']:
+
+    username = str(data.get('username', '')).strip()
+    password = str(data.get('password', ''))
+    role = str(data.get('role', '')).strip().upper()
+    email = str(data.get('email', '')).strip().lower()
+    name = str(data.get('name', '')).strip()
+    first_name = str(data.get('first_name', '')).strip()
+    last_name = str(data.get('last_name', '')).strip()
+
+    if not username or not password or not role:
+        return Response({'error': 'username, password, and role are required'}, status=400)
+    if not name and not first_name and not last_name:
+        return Response({'error': 'name is required'}, status=400)
+    if not name:
+        name = f'{first_name} {last_name}'.strip()
+    if not first_name and not last_name and name:
+        parts = name.split(maxsplit=1)
+        first_name = parts[0]
+        last_name = parts[1] if len(parts) > 1 else ''
+
+    if role not in ['WORKER', 'DELIVERY', 'ADMIN']:
         return Response({'error': 'Invalid role'}, status=400)
-    
-    if User.objects.filter(username=data['username']).exists():
-        return Response({'error': 'Username already taken'}, status=400)
-    
+
+    if email:
+        try:
+            validate_email(email)
+        except ValidationError:
+            return Response({'error': 'Invalid email address'}, status=400)
+
     try:
-        user = User.objects.create_user(
-            username=data['username'],
-            password=data['password'],
-            email=data.get('email', ''),
-            first_name=data.get('first_name', ''),
-            last_name=data.get('last_name', ''),
-        )
-        
-        UserProfile.objects.create(
-            user=user,
-            role=data['role'],
-            phone=data.get('phone', ''),
-        )
-        
+        validate_password(password)
+    except ValidationError as e:
+        return Response({'error': ' '.join(e.messages)}, status=400)
+
+    if User.objects.filter(username__iexact=username).exists():
+        return Response({'error': 'Username already taken'}, status=400)
+    if email and User.objects.filter(email__iexact=email).exists():
+        return Response({'error': 'Email already taken'}, status=400)
+
+    try:
+        with transaction.atomic():
+            user = User.objects.create_user(
+                username=username,
+                password=password,
+                email=email,
+                first_name=first_name,
+                last_name=last_name,
+            )
+            UserProfile.objects.create(
+                user=user,
+                role=role,
+                phone=str(data.get('phone', '')).strip(),
+            )
         return Response({
             'status': 'created',
             'user_id': user.id,
             'username': user.username,
-            'role': data['role'],
+            'role': role,
         }, status=201)
-        
+    except IntegrityError:
+        return Response({'error': 'Account already exists'}, status=400)
     except Exception as e:
         return Response({'error': str(e)}, status=400)
+
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def get_my_buyer_profile(request):
     """Get the buyer profile linked to the logged-in user"""
-    try:
-        # Match by email
-        buyer = Buyer.objects.get(email=request.user.email)
-        return Response({
-            'id': buyer.id,
-            'name': buyer.name,
-            'email': buyer.email,
-            'phone': buyer.phone,
-            'province': buyer.province,
-            'municipality': buyer.municipality,
-            'barangay': buyer.barangay,
-            'purok': buyer.purok,
-            'landmark': buyer.landmark,
-            'full_address': buyer.full_address,
-            'latitude': buyer.latitude,
-            'longitude': buyer.longitude,
-        })
-    except Buyer.DoesNotExist:
+    buyer = None
+    linked = getattr(request.user, 'buyer_profile', None)
+    if linked is not None:
+        buyer = linked
+    else:
+        buyer = Buyer.objects.filter(
+            Q(user=request.user) | Q(email__iexact=request.user.email)
+        ).first()
+
+    if buyer is None:
         return Response({'detail': 'No buyer profile found'}, status=404)
+
+    return Response({
+        'id': buyer.id,
+        'name': buyer.name,
+        'email': buyer.email,
+        'phone': buyer.phone,
+        'province': buyer.province,
+        'municipality': buyer.municipality,
+        'barangay': buyer.barangay,
+        'purok': buyer.purok,
+        'landmark': buyer.landmark,
+        'full_address': buyer.full_address,
+        'latitude': buyer.latitude,
+        'longitude': buyer.longitude,
+    })
 
 
 @api_view(['GET', 'POST'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def get_egg_prices(request):
     """Get egg pricing reference, or set a price (admin only)"""
     from .pricing import EGG_PRICES, get_db_price, get_egg_price, get_order_unit_price
@@ -1135,7 +1666,7 @@ def get_egg_prices(request):
 
 
 @api_view(['GET', 'PATCH', 'DELETE'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def egg_price_detail(request, egg_size):
     """Read, update, or delete a size price (writes are admin only)"""
     egg_price = get_object_or_404(EggPrice, egg_size=str(egg_size).upper())
@@ -1174,7 +1705,7 @@ def egg_price_detail(request, egg_size):
 
 
 @api_view(['POST'])
-@permission_classes([AllowAny])
+@permission_classes([IsAdminRole])
 def validate_buyer(request):
     """Validate if email/phone belongs to a registered buyer"""
     email = request.data.get('email', '').strip().lower()
@@ -1207,3 +1738,4 @@ def validate_buyer(request):
             'valid': False,
             'error': 'Email not registered. Please register first.',
         }, status=404)    
+

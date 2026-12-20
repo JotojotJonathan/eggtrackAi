@@ -1,17 +1,49 @@
-import { useState, useEffect } from 'react';
-import axios from 'axios';
+import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import { createStaffAccount, getUsers, resetUserPassword, resolveMediaUrl } from '../../api/api';
+import type { StaffMember } from '../../api/api';
 import SearchBar from '../../components/SearchBar';
 import Pagination from '../../components/Pagination';
+import {
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Input,
+  Modal,
+  PageHeader,
+  Select,
+  Spinner,
+} from '../../components/ui';
+import Icon from '../../components/Icon';
+
+const roleStyles: Record<string, string> = {
+  ADMIN: 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-950 dark:text-red-300 dark:ring-red-400/20',
+  WORKER: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950 dark:text-emerald-300 dark:ring-emerald-400/20',
+  DELIVERY: 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-950 dark:text-blue-300 dark:ring-blue-400/20',
+  BUYER: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-950 dark:text-amber-300 dark:ring-amber-400/20',
+};
 
 const AdminUsers = () => {
-  const [users, setUsers] = useState<any[]>([]);
-  const [filtered, setFiltered] = useState<any[]>([]);
+  const [users, setUsers] = useState<StaffMember[]>([]);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
+  const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
-  const [formData, setFormData] = useState({ username: '', email: '', password: '', first_name: '', last_name: '', phone: '', role: 'WORKER' });
+  const [saving, setSaving] = useState(false);
+  const [resetTarget, setResetTarget] = useState<StaffMember | null>(null);
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetting, setResetting] = useState(false);
+  const [formData, setFormData] = useState({
+    username: '',
+    email: '',
+    password: '',
+    first_name: '',
+    last_name: '',
+    phone: '',
+    role: 'WORKER' as 'WORKER' | 'DELIVERY' | 'ADMIN',
+  });
 
   const itemsPerPage = 10;
 
@@ -19,61 +51,91 @@ const AdminUsers = () => {
     loadUsers();
   }, []);
 
-  useEffect(() => {
+  const filtered = useMemo(() => {
     let result = [...users];
     if (search) {
       const s = search.toLowerCase();
-      result = result.filter(u => u.username.toLowerCase().includes(s) || u.email?.toLowerCase().includes(s));
+      result = result.filter(
+        (u) =>
+          u.username.toLowerCase().includes(s) ||
+          u.email?.toLowerCase().includes(s) ||
+          `${u.first_name || ''} ${u.last_name || ''}`.toLowerCase().includes(s)
+      );
     }
-    if (roleFilter) result = result.filter(u => u.role === roleFilter);
-    setFiltered(result);
-    setCurrentPage(1);
+    if (roleFilter) result = result.filter((u) => u.role === roleFilter);
+    return result;
   }, [search, roleFilter, users]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, roleFilter]);
 
   const loadUsers = async () => {
     try {
-      // ✅ GIGAMIT OG BACKTICKS
-      const res = await axios.get(`http://${window.location.hostname}:8000/api/users/`);
-      const enriched = await Promise.all(
-        res.data.map(async (u: any) => {
-          try {
-            const profileRes = await axios.get(`http://${window.location.hostname}:8000/api/users/${u.id}/`);
-            return { ...u, role: profileRes.data.role || 'WORKER' };
-          } catch {
-            return { ...u, role: 'WORKER' };
-          }
-        })
-      );
-      setUsers(enriched);
+      const res = await getUsers();
+      setUsers(res.data);
     } catch {
       toast.error('Failed to load users');
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleSave = async () => {
     if (!formData.username || !formData.password) {
-      toast.error('Username and password required');
+      toast.error('Username and password are required');
       return;
     }
+    if (!formData.first_name && !formData.last_name) {
+      toast.error('First name or last name is required');
+      return;
+    }
+    setSaving(true);
     try {
-      // ✅ GIGAMIT OG BACKTICKS
-      await axios.post(`http://${window.location.hostname}:8000/api/auth/create_staff/`, formData);
-      toast.success('✅ Account created');
+      await createStaffAccount({
+        username: formData.username,
+        email: formData.email,
+        password: formData.password,
+        first_name: formData.first_name,
+        last_name: formData.last_name,
+        phone: formData.phone,
+        role: formData.role,
+      });
+      toast.success('Account created');
       setShowModal(false);
-      setFormData({ username: '', email: '', password: '', first_name: '', last_name: '', phone: '', role: 'WORKER' });
-      loadUsers();
+      setFormData({
+        username: '',
+        email: '',
+        password: '',
+        first_name: '',
+        last_name: '',
+        phone: '',
+        role: 'WORKER',
+      });
+      await loadUsers();
     } catch (error: any) {
-      toast.error(error.response?.data?.error || 'Failed');
+      toast.error(error.response?.data?.error || 'Failed to create account');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const roleColor = (role: string) => {
-    switch (role) {
-      case 'ADMIN': return 'bg-red-100 text-red-800';
-      case 'WORKER': return 'bg-green-100 text-green-800';
-      case 'DELIVERY': return 'bg-blue-100 text-blue-800';
-      case 'BUYER': return 'bg-yellow-100 text-yellow-800';
-      default: return 'bg-gray-100 text-gray-800';
+  const handleResetPassword = async () => {
+    if (!resetTarget) return;
+    if (resetPassword.length < 8) {
+      toast.error('Temporary password must be at least 8 characters');
+      return;
+    }
+    setResetting(true);
+    try {
+      await resetUserPassword(resetTarget.id, resetPassword);
+      toast.success(`Password reset for ${resetTarget.username}`);
+      setResetTarget(null);
+      setResetPassword('');
+    } catch (error: any) {
+      toast.error(error.response?.data?.error || 'Failed to reset password');
+    } finally {
+      setResetting(false);
     }
   };
 
@@ -82,98 +144,230 @@ const AdminUsers = () => {
 
   return (
     <div>
-      <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-3 mb-6">
-        <h1 className="text-2xl lg:text-3xl font-bold dark:text-white">👤 User Management</h1>
-        <button onClick={() => setShowModal(true)} className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700">➕ Create Staff Account</button>
-      </div>
+      <PageHeader
+        title="Users"
+        description="Staff accounts and access roles."
+        icon="user"
+        actions={
+          <Button icon="plus" onClick={() => setShowModal(true)}>
+            Create staff account
+          </Button>
+        }
+      />
 
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 mb-4 grid grid-cols-1 md:grid-cols-2 gap-3">
-        <SearchBar value={search} onChange={setSearch} placeholder="Search users..." />
-        <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="px-3 py-2 border rounded-lg dark:bg-gray-700 dark:text-white dark:border-gray-600">
-          <option value="">All Roles</option>
-          <option value="ADMIN">Admin</option>
-          <option value="WORKER">Worker</option>
-          <option value="DELIVERY">Delivery</option>
-          <option value="BUYER">Buyer</option>
-        </select>
-      </div>
+      <Card className="mb-5 p-4">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <SearchBar value={search} onChange={setSearch} placeholder="Search users..." />
+          <Select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+            <option value="">All roles</option>
+            <option value="ADMIN">Admin</option>
+            <option value="WORKER">Worker</option>
+            <option value="DELIVERY">Delivery</option>
+            <option value="BUYER">Buyer</option>
+          </Select>
+        </div>
+      </Card>
 
-      {paginated.length === 0 ? (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-8 text-center text-gray-500">No users found</div>
+      {loading ? (
+        <Spinner label="Loading users..." />
+      ) : paginated.length === 0 ? (
+        <Card>
+          <EmptyState icon="user" title="No users found" description="Try a different search or role filter." />
+        </Card>
       ) : (
         <>
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50 dark:bg-gray-900">
-                <tr>
-                  <th className="px-4 py-3 text-left dark:text-white">Username</th>
-                  <th className="px-4 py-3 text-left dark:text-white hidden lg:table-cell">Email</th>
-                  <th className="px-4 py-3 text-left dark:text-white">Role</th>
-                </tr>
-              </thead>
-              <tbody>
-                {paginated.map((u) => (
-                  <tr key={u.id} className="border-t dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700">
-                    <td className="px-4 py-3 font-medium dark:text-white">{u.username}</td>
-                    <td className="px-4 py-3 dark:text-gray-300 hidden lg:table-cell">{u.email || '-'}</td>
-                    <td className="px-4 py-3">
-                      <span className={`px-2 py-1 text-xs rounded ${roleColor(u.role)}`}>{u.role}</span>
-                    </td>
+          <Card className="overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                    <th className="px-4 py-3">User</th>
+                    <th className="hidden px-4 py-3 lg:table-cell">Contact</th>
+                    <th className="px-4 py-3">Role</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {paginated.map((u) => (
+                    <tr key={u.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                            {u.avatar_url ? (
+                              <img
+                                src={resolveMediaUrl(u.avatar_url)}
+                                alt={u.username}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <Icon name="user" className="h-4 w-4" />
+                            )}
+                          </span>
+                          <div>
+                            <p className="font-medium text-slate-900 dark:text-white">{u.username}</p>
+                            <p className="text-xs text-slate-400 dark:text-slate-500">
+                              {[u.first_name, u.last_name].filter(Boolean).join(' ') || 'No name'}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="hidden px-4 py-3 text-slate-600 dark:text-slate-300 lg:table-cell">
+                        <p>{u.email || '-'}</p>
+                        {u.phone && <p className="text-xs text-slate-400 dark:text-slate-500">{u.phone}</p>}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
+                            roleStyles[u.role ?? 'WORKER'] || roleStyles.WORKER
+                          }`}
+                        >
+                          {u.role}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setResetTarget(u);
+                            setResetPassword('');
+                          }}
+                        >
+                          Reset password
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
           <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
         </>
       )}
 
-      {showModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-6 max-h-[90vh] overflow-y-auto">
-            <h3 className="text-xl font-bold mb-4 dark:text-white">Create Staff Account</h3>
-            <div className="space-y-3">
-              <div>
-                <label className="block text-sm font-medium mb-1 dark:text-white">Role *</label>
-                <select value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:text-white dark:border-gray-600">
-                  <option value="WORKER">🐔 Farm Worker</option>
-                  <option value="DELIVERY">🚚 Delivery Staff</option>
-                  <option value="ADMIN">👑 Admin</option>
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-sm font-medium mb-1 dark:text-white">First Name</label>
-                  <input type="text" value={formData.first_name} onChange={(e) => setFormData({ ...formData, first_name: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:text-white dark:border-gray-600" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1 dark:text-white">Last Name</label>
-                  <input type="text" value={formData.last_name} onChange={(e) => setFormData({ ...formData, last_name: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:text-white dark:border-gray-600" />
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1 dark:text-white">Username *</label>
-                <input type="text" value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:text-white dark:border-gray-600" required />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1 dark:text-white">Email</label>
-                <input type="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:text-white dark:border-gray-600" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1 dark:text-white">Phone</label>
-                <input type="text" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:text-white dark:border-gray-600" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1 dark:text-white">Password *</label>
-                <input type="password" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:text-white dark:border-gray-600" required />
-              </div>
-            </div>
-            <div className="flex gap-2 mt-6">
-              <button onClick={handleSave} className="flex-1 bg-green-600 text-white py-2 rounded-lg hover:bg-green-700">Create</button>
-              <button onClick={() => setShowModal(false)} className="bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-white px-4 py-2 rounded-lg">Cancel</button>
-            </div>
+      {resetTarget && (
+        <Modal
+          title="Reset password"
+          description={`Set a new temporary password for ${resetTarget.username}.`}
+          onClose={() => {
+            setResetTarget(null);
+            setResetPassword('');
+          }}
+          footer={
+            <>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setResetTarget(null);
+                  setResetPassword('');
+                }}
+              >
+                Cancel
+              </Button>
+              <Button onClick={handleResetPassword} disabled={resetting} icon="check">
+                {resetting ? 'Resetting...' : 'Reset password'}
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <Field
+              label="New temporary password"
+              required
+              hint="Share this password securely. The user can change it from Profile."
+            >
+              <Input
+                type="text"
+                value={resetPassword}
+                onChange={(e) => setResetPassword(e.target.value)}
+                autoComplete="new-password"
+              />
+            </Field>
           </div>
-        </div>
+        </Modal>
+      )}
+
+      {showModal && (
+        <Modal
+          title="Create staff account"
+          description="Staff can sign in with the username and password you set."
+          onClose={() => setShowModal(false)}
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setShowModal(false)}>
+                Cancel
+              </Button>
+              <Button onClick={handleSave} disabled={saving} icon="check">
+                {saving ? 'Creating...' : 'Create account'}
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <Field label="Role" required>
+              <Select
+                value={formData.role}
+                onChange={(e) =>
+                  setFormData({ ...formData, role: e.target.value as 'WORKER' | 'DELIVERY' | 'ADMIN' })
+                }
+              >
+                <option value="WORKER">Farm worker</option>
+                <option value="DELIVERY">Delivery staff</option>
+                <option value="ADMIN">Administrator</option>
+              </Select>
+            </Field>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="First name">
+                <Input
+                  type="text"
+                  value={formData.first_name}
+                  onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
+                />
+              </Field>
+              <Field label="Last name">
+                <Input
+                  type="text"
+                  value={formData.last_name}
+                  onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
+                />
+              </Field>
+            </div>
+            <Field label="Username" required>
+              <Input
+                type="text"
+                value={formData.username}
+                onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                autoComplete="username"
+              />
+            </Field>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Email">
+                <Input
+                  type="email"
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  autoComplete="email"
+                />
+              </Field>
+              <Field label="Phone">
+                <Input
+                  type="tel"
+                  value={formData.phone}
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                />
+              </Field>
+            </div>
+            <Field label="Password" required hint="Minimum 8 characters recommended.">
+              <Input
+                type="password"
+                value={formData.password}
+                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                autoComplete="new-password"
+              />
+            </Field>
+          </div>
+        </Modal>
       )}
     </div>
   );
