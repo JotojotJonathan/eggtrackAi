@@ -25,6 +25,18 @@ L.Icon.Default.mergeOptions({
 const FARM_LOCATION = { lat: 9.9886, lng: 124.3442 }; // Corazon, San Miguel, Bohol
 const FARM_NAME = 'EggTrack Farm';
 
+const getValidCoordinates = (lat: unknown, lng: unknown): [number, number] | null => {
+  if (
+    typeof lat !== 'number' ||
+    typeof lng !== 'number' ||
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng)
+  ) {
+    return null;
+  }
+  return [lat, lng];
+};
+
 const farmIcon = new L.Icon({
   iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-green.png',
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
@@ -181,15 +193,15 @@ const Delivery = () => {
     }
   };
 
-  const routeTo = selectedDelivery?.buyer_lat && selectedDelivery?.buyer_lng
-    ? [selectedDelivery.buyer_lat, selectedDelivery.buyer_lng] as [number, number]
+  const routeTo = selectedDelivery
+    ? getValidCoordinates(selectedDelivery.buyer_lat, selectedDelivery.buyer_lng)
     : null;
 
-  const getDirectionsUrl = (lat: number, lng: number) => 
-    `https://www.google.com/maps/dir/?api=1&origin=${FARM_LOCATION.lat},${FARM_LOCATION.lng}&destination=${lat},${lng}&travelmode=driving`;
+  const getDirectionsUrl = (lat: number, lng: number) =>
+    `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(`${FARM_LOCATION.lat},${FARM_LOCATION.lng}`)}&destination=${encodeURIComponent(`${lat},${lng}`)}&travelmode=driving`;
 
-  const getStreetViewUrl = (lat: number, lng: number) => 
-    `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
+  const getStreetViewUrl = (lat: number, lng: number) =>
+    `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${encodeURIComponent(`${lat},${lng}`)}`;
 
   return (
     <div className="space-y-6">
@@ -226,15 +238,16 @@ const Delivery = () => {
             </Marker>
 
             {pending.map((d) => {
-              if (!d.buyer_lat || !d.buyer_lng) return null;
+              const coordinates = getValidCoordinates(d.buyer_lat, d.buyer_lng);
+              if (!coordinates) return null;
               return (
-                <Marker key={d.id} position={[d.buyer_lat, d.buyer_lng]} icon={buyerIcon}>
+                <Marker key={d.id} position={coordinates} icon={buyerIcon}>
                   <Popup>
                     <div className="text-center">
                       <strong className="mb-1 block">{d.order_number || `#${d.order}`}</strong>
                       <p className="mb-2 text-xs">{d.order_buyer}</p>
                       <a
-                        href={getStreetViewUrl(d.buyer_lat, d.buyer_lng)}
+                        href={getStreetViewUrl(coordinates[0], coordinates[1])}
                         target="_blank"
                         rel="noreferrer"
                         className="mb-1 block w-full rounded bg-slate-700 px-2 py-1 text-xs text-white hover:bg-slate-800"
@@ -242,7 +255,7 @@ const Delivery = () => {
                         Street view
                       </a>
                       <a
-                        href={getDirectionsUrl(d.buyer_lat, d.buyer_lng)}
+                        href={getDirectionsUrl(coordinates[0], coordinates[1])}
                         target="_blank"
                         rel="noreferrer"
                         className="block w-full rounded bg-blue-600 px-2 py-1 text-xs text-white hover:bg-blue-700"
@@ -259,10 +272,10 @@ const Delivery = () => {
           </MapContainer>
         </div>
 
-        {selectedDelivery && (
+        {selectedDelivery && routeTo && (
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             <a
-              href={getDirectionsUrl(selectedDelivery.buyer_lat, selectedDelivery.buyer_lng)}
+              href={getDirectionsUrl(routeTo[0], routeTo[1])}
               target="_blank"
               rel="noreferrer"
               className="flex flex-1 items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-700"
@@ -270,7 +283,7 @@ const Delivery = () => {
               Open route in Google Maps
             </a>
             <a
-              href={getStreetViewUrl(selectedDelivery.buyer_lat, selectedDelivery.buyer_lng)}
+              href={getStreetViewUrl(routeTo[0], routeTo[1])}
               target="_blank"
               rel="noreferrer"
               className="flex flex-1 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
@@ -295,7 +308,8 @@ const Delivery = () => {
                   key={d.id}
                   onClick={() => {
                     setSelectedDelivery(d);
-                    if (d.buyer_lat && d.buyer_lng) setFlyTo([d.buyer_lat, d.buyer_lng]);
+                    const coordinates = getValidCoordinates(d.buyer_lat, d.buyer_lng);
+                    if (coordinates) setFlyTo(coordinates);
                   }}
                   className={`cursor-pointer rounded-xl border border-l-4 border-slate-200 border-l-amber-400 bg-slate-50 p-4 transition hover:bg-amber-50/60 dark:border-slate-800 dark:bg-slate-800/60 dark:hover:bg-slate-800 ${
                     selectedDelivery?.id === d.id ? 'ring-2 ring-amber-500/60' : ''

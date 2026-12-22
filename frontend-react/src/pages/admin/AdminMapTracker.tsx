@@ -25,6 +25,18 @@ L.Icon.Default.mergeOptions({
 const FARM_LOCATION = { lat: 9.9886, lng: 124.3442 }; // Corazon, San Miguel, Bohol
 const FARM_NAME = 'EggTrack Farm — Corazon, San Miguel, Bohol';
 
+const getValidCoordinates = (lat: unknown, lng: unknown): [number, number] | null => {
+  if (
+    typeof lat !== 'number' ||
+    typeof lng !== 'number' ||
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng)
+  ) {
+    return null;
+  }
+  return [lat, lng];
+};
+
 const farmIcon = new L.Icon({
   iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-green.png',
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
@@ -119,7 +131,8 @@ const AdminMapTracker = () => {
         getBuyer(buyerId)
           .then((res) => {
             const buyer = res.data;
-            if (!buyer.latitude || !buyer.longitude) {
+            const coordinates = getValidCoordinates(buyer.latitude, buyer.longitude);
+            if (!coordinates) {
               toast.error('This buyer has no pinned location yet. Edit the buyer to add one.');
               return;
             }
@@ -129,14 +142,14 @@ const AdminMapTracker = () => {
               order_buyer: buyer.name,
               order_address: buyer.full_address,
               order_phone: buyer.phone,
-              buyer_lat: buyer.latitude,
-              buyer_lng: buyer.longitude,
+              buyer_lat: coordinates[0],
+              buyer_lng: coordinates[1],
               buyer_location_source: buyer.location_source,
               status: 'PENDING',
             };
             setSelected(mappedBuyer);
-            setManualPin([buyer.latitude, buyer.longitude]);
-            setFlyTo([buyer.latitude, buyer.longitude]);
+            setManualPin(coordinates);
+            setFlyTo(coordinates);
           })
           .catch(() => toast.error('Failed to load buyer'));
       }
@@ -150,10 +163,13 @@ const AdminMapTracker = () => {
     const target = deliveries.find(
       (d) => d.order?.toString() === focusOrderId || d.order_number === focusOrderId
     );
-    if (target && target.buyer_lat && target.buyer_lng) {
-      setFlyTo([target.buyer_lat, target.buyer_lng]);
+    const targetCoordinates = target
+      ? getValidCoordinates(target.buyer_lat, target.buyer_lng)
+      : null;
+    if (target && targetCoordinates) {
+      setFlyTo(targetCoordinates);
       setSelected(target);
-      setManualPin([target.buyer_lat, target.buyer_lng]);
+      setManualPin(targetCoordinates);
       return;
     }
 
@@ -164,9 +180,10 @@ const AdminMapTracker = () => {
       .then((res) => {
         if (cancelled) return;
         const order: any = res.data;
-        if (!order.buyer_lat || !order.buyer_lng) return;
-        setFlyTo([order.buyer_lat, order.buyer_lng]);
-        setManualPin([order.buyer_lat, order.buyer_lng]);
+        const coordinates = getValidCoordinates(order.buyer_lat, order.buyer_lng);
+        if (!coordinates) return;
+        setFlyTo(coordinates);
+        setManualPin(coordinates);
         setSelected({
           id: `order-${order.id}`,
           order: order.id,
@@ -175,8 +192,8 @@ const AdminMapTracker = () => {
           order_buyer: order.buyer_name,
           order_address: order.buyer_address,
           order_phone: order.buyer_phone,
-          buyer_lat: order.buyer_lat,
-          buyer_lng: order.buyer_lng,
+          buyer_lat: coordinates[0],
+          buyer_lng: coordinates[1],
           buyer_location_source: order.buyer_location_source,
           status: order.status === 'COMPLETED' ? 'DELIVERED' : 'PENDING',
         });
@@ -191,7 +208,9 @@ const AdminMapTracker = () => {
   const loadDeliveries = async () => {
     try {
       const res = await getDeliveries();
-      const withCoords = res.data.filter((d: any) => d.buyer_lat && d.buyer_lng);
+      const withCoords = res.data.filter((d: any) =>
+        getValidCoordinates(d.buyer_lat, d.buyer_lng) !== null
+      );
       setDeliveries(withCoords);
     } catch {
       toast.error('Failed to load deliveries');
@@ -200,8 +219,8 @@ const AdminMapTracker = () => {
 
   const geocodeAllBuyers = async () => {
     try {
-      const res = await geocodeAllBuyersApi();
-      toast.success(`Geocoded ${res.data.geocoded} buyers`);
+      const res = await geocodeAllBuyersApi(true);
+      toast.success(`Re-geocoded ${res.data.geocoded} of ${res.data.total} buyers`);
       loadDeliveries();
     } catch (error: any) {
       toast.error(error.response?.data?.error || 'Failed to geocode');
@@ -249,16 +268,19 @@ const AdminMapTracker = () => {
     }
   };
 
-  const getDirectionsUrl = (lat: number, lng: number) => 
-    `https://www.google.com/maps/dir/?api=1&origin=${FARM_LOCATION.lat},${FARM_LOCATION.lng}&destination=${lat},${lng}&travelmode=driving`;
+  const getDirectionsUrl = (lat: number, lng: number) =>
+    `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(`${FARM_LOCATION.lat},${FARM_LOCATION.lng}`)}&destination=${encodeURIComponent(`${lat},${lng}`)}&travelmode=driving`;
 
-  const getStreetViewUrl = (lat: number, lng: number) => 
-    `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
+  const getStreetViewUrl = (lat: number, lng: number) =>
+    `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${encodeURIComponent(`${lat},${lng}`)}`;
+
+  const selectedCoordinates = selected
+    ? getValidCoordinates(selected.buyer_lat, selected.buyer_lng)
+    : null;
 
   const mappedDeliveries =
     selected &&
-    selected.buyer_lat &&
-    selected.buyer_lng &&
+    selectedCoordinates &&
     !deliveries.some((d) => String(d.id) === String(selected.id))
       ? [selected, ...deliveries]
       : deliveries;
@@ -272,7 +294,7 @@ const AdminMapTracker = () => {
         actions={
           <>
             <Button variant="outline" onClick={geocodeAllBuyers}>
-              Geocode buyers
+              Re-geocode buyers
             </Button>
             <Button variant="secondary" onClick={() => setMapType(mapType === 'street' ? 'satellite' : 'street')}>
               {mapType === 'street' ? 'Satellite' : 'Street'}
@@ -358,8 +380,8 @@ const AdminMapTracker = () => {
               </Marker>
             )}
 
-            {selected && selected.buyer_lat && selected.buyer_lng && (
-              <RoutingMachine from={[FARM_LOCATION.lat, FARM_LOCATION.lng]} to={[selected.buyer_lat, selected.buyer_lng]} />
+            {selected && selectedCoordinates && (
+              <RoutingMachine from={[FARM_LOCATION.lat, FARM_LOCATION.lng]} to={selectedCoordinates} />
             )}
           </MapContainer>
         </Card>
@@ -441,10 +463,10 @@ const AdminMapTracker = () => {
                 </Button>
               )}
 
-              {selected.buyer_lat && selected.buyer_lng && (
+              {selectedCoordinates && (
                 <>
                   <a
-                    href={getDirectionsUrl(selected.buyer_lat, selected.buyer_lng)}
+                    href={getDirectionsUrl(selectedCoordinates[0], selectedCoordinates[1])}
                     target="_blank"
                     rel="noreferrer"
                     className="block rounded-lg bg-emerald-600 py-2 text-center text-sm font-medium text-white shadow-sm transition hover:bg-emerald-700"
@@ -452,7 +474,7 @@ const AdminMapTracker = () => {
                     Get directions
                   </a>
                   <a
-                    href={getStreetViewUrl(selected.buyer_lat, selected.buyer_lng)}
+                    href={getStreetViewUrl(selectedCoordinates[0], selectedCoordinates[1])}
                     target="_blank"
                     rel="noreferrer"
                     className="block rounded-lg border border-slate-300 bg-white py-2 text-center text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"

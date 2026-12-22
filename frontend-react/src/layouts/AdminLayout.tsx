@@ -16,11 +16,11 @@ const navItems: { path: string; label: string; icon: IconName }[] = [
   { path: '/admin/buyers', label: 'Buyers', icon: 'buyers' },
   { path: '/admin/users', label: 'Users', icon: 'user' },
   { path: '/admin/deliveries', label: 'Deliveries', icon: 'delivery' },
-  { path: '/admin/alerts', label: 'Alerts', icon: 'alerts' },
-  { path: '/admin/forecast', label: 'AI Forecast', icon: 'forecast' },
+  // { path: '/admin/alerts', label: 'Alerts', icon: 'alerts' },
+  // { path: '/admin/forecast', label: 'AI Forecast', icon: 'forecast' },
   { path: '/admin/reports', label: 'Reports', icon: 'reports' },
   { path: '/admin/map', label: 'Delivery Map', icon: 'map' },
-  { path: '/admin/ratings', label: 'Ratings', icon: 'star' },
+  // { path: '/admin/ratings', label: 'Ratings', icon: 'star' },
 ];
 
 const AdminLayout = () => {

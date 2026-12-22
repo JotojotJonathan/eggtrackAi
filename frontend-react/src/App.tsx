@@ -18,15 +18,15 @@ import BuyerTracking from './pages/BuyerTracking';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminOrders from './pages/admin/AdminOrders';
 import AdminBuyers from './pages/admin/AdminBuyers';
-import AdminAlerts from './pages/admin/AdminAlerts';
+// import AdminAlerts from './pages/admin/AdminAlerts';
 import AdminProduction from './pages/admin/AdminProduction';
 import AdminDeliveries from './pages/admin/AdminDeliveries';
-import AdminAIForecast from './pages/admin/AdminAIForecast';
+// import AdminAIForecast from './pages/admin/AdminAIForecast';
 import AdminMapTracker from './pages/admin/AdminMapTracker';
 import AdminUsers from './pages/admin/AdminUsers';
 import AdminReports from './pages/admin/AdminReports';
 import AdminInventory from './pages/admin/AdminInventory';
-import AdminRatings from './pages/admin/AdminRatings';
+// import AdminRatings from './pages/admin/AdminRatings';
 import Register from './pages/Register';
 
 function AppToaster() {
@@ -82,12 +82,12 @@ function App() {
               <Route path="/admin/buyers" element={<AdminBuyers />} />
               <Route path="/admin/users" element={<AdminUsers />} />
               <Route path="/admin/deliveries" element={<AdminDeliveries />} />
-              <Route path="/admin/alerts" element={<AdminAlerts />} />
-              <Route path="/admin/forecast" element={<AdminAIForecast />} />
+              {/* <Route path="/admin/alerts" element={<AdminAlerts />} /> */}
+              {/* <Route path="/admin/forecast" element={<AdminAIForecast />} /> */}
               <Route path="/admin/reports" element={<AdminReports />} />
               <Route path="/admin/inventory" element={<AdminInventory />} />
               <Route path="/admin/map" element={<AdminMapTracker />} />
-              <Route path="/admin/ratings" element={<AdminRatings />} />
+              {/* <Route path="/admin/ratings" element={<AdminRatings />} /> */}
             </Route>
 
             <Route path="/" element={<Navigate to="/dashboard" replace />} />

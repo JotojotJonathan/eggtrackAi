@@ -5,10 +5,11 @@ import {
   getOrders,
   getPendingDeliveries,
   getPendingOrders,
-  getUnreadAlerts,
+  // getUnreadAlerts,
   getTodayProduction,
 } from '../../api/api';
-import type { Alert, Order } from '../../api/api';
+import type { Order } from '../../api/api';
+// import type { Alert } from '../../api/api';
 import { Card, EmptyState, PageHeader, Spinner, StatCard } from '../../components/ui';
 import StatusPill from '../../components/StatusPill';
 import Icon from '../../components/Icon';
@@ -18,12 +19,12 @@ const AdminDashboard = () => {
     todayProduction: 0,
     pendingOrders: 0,
     activeBuyers: 0,
-    unreadAlerts: 0,
+    // unreadAlerts: 0,
     todayRevenue: 0,
     activeDeliveries: 0,
   });
   const [orders, setOrders] = useState<Order[]>([]);
-  const [alerts, setAlerts] = useState<Alert[]>([]);
+  // const [alerts, setAlerts] = useState<Alert[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -34,12 +35,12 @@ const AdminDashboard = () => {
 
   const loadDashboard = async () => {
     try {
-      const [prodResult, orderResult, buyerResult, alertResult, allOrdersResult, deliveryResult] =
+      const [prodResult, orderResult, buyerResult, allOrdersResult, deliveryResult] =
         await Promise.allSettled([
           getTodayProduction(),
           getPendingOrders(),
           getBuyers(),
-          getUnreadAlerts(),
+          // getUnreadAlerts(),
           getOrders(),
           getPendingDeliveries(),
         ]);
@@ -54,15 +55,15 @@ const AdminDashboard = () => {
           buyerResult.status === 'fulfilled'
             ? buyerResult.value.data.filter((b: { is_active: boolean }) => b.is_active).length
             : prev.activeBuyers,
-        unreadAlerts:
-          alertResult.status === 'fulfilled' ? alertResult.value.data.length : prev.unreadAlerts,
+        // unreadAlerts:
+        //   alertResult.status === 'fulfilled' ? alertResult.value.data.length : prev.unreadAlerts,
         activeDeliveries:
           deliveryResult.status === 'fulfilled' ? deliveryResult.value.data.length : prev.activeDeliveries,
       }));
 
-      if (alertResult.status === 'fulfilled') {
-        setAlerts(alertResult.value.data.slice(0, 5));
-      }
+      // if (alertResult.status === 'fulfilled') {
+      //   setAlerts(alertResult.value.data.slice(0, 5));
+      // }
 
       if (allOrdersResult.status === 'fulfilled') {
         const allOrders: Order[] = allOrdersResult.value.data;
@@ -122,14 +123,14 @@ const AdminDashboard = () => {
               tone="blue"
               to="/admin/buyers"
             />
-            <StatCard
+            {/* <StatCard
               label="Unread Alerts"
               value={stats.unreadAlerts}
               hint="need attention"
               icon="alerts"
               tone="red"
               to="/admin/alerts"
-            />
+            /> */}
             <StatCard
               label="Active Deliveries"
               value={stats.activeDeliveries}
@@ -147,8 +148,8 @@ const AdminDashboard = () => {
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-            <Card>
+          <div className="grid grid-cols-1 gap-6">
+            {/* <Card>
               <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
                 <div className="flex items-center gap-2">
                   <Icon name="alerts" className="h-4 w-4 text-slate-500" />
@@ -186,7 +187,7 @@ const AdminDashboard = () => {
                   ))}
                 </div>
               )}
-            </Card>
+            </Card> */}
 
             <Card>
               <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">

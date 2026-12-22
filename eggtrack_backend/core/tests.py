@@ -17,6 +17,7 @@ from rest_framework.test import APITestCase
 from storages.backends.s3 import S3Storage
 
 from . import ai_engine
+from .geocode import geocode_buyer
 from .media_service import delete_media_file, signed_media_url
 from .models import (
     AIForecast,
@@ -969,6 +970,127 @@ class EggTrackAPITestCase(APITestCase):
     # ------------------------------------------------------------------
     # Manual location / avatar / password reset / backup
     # ------------------------------------------------------------------
+    def test_geocode_prefers_structured_purok_and_verifies_barangay(self):
+        self.buyer.purok = 'Purok 3'
+        self.buyer.landmark = 'Near chapel'
+        self.buyer.save(update_fields=['purok', 'landmark'])
+        location = SimpleNamespace(
+            latitude=16.0433,
+            longitude=120.3333,
+            raw={
+                'address': {
+                    'village': 'Poblacion',
+                    'town': 'Dagupan',
+                    'state': 'Pangasinan',
+                }
+            },
+        )
+
+        with patch('core.geocode._geocode_query', return_value=location) as geocode_query, \
+                patch('core.geocode.time.sleep'):
+            result = geocode_buyer(self.buyer, force=True)
+
+        self.assertEqual(result, (16.0433, 120.3333))
+        self.buyer.refresh_from_db()
+        self.assertEqual(self.buyer.location_source, 'AUTO')
+        geocode_query.assert_called_once_with(
+            'Purok 3, Near chapel, Barangay Poblacion, Dagupan, Pangasinan, Philippines'
+        )
+
+    def test_geocode_rejects_wrong_barangay_and_clears_stale_auto_coordinates(self):
+        self.buyer.purok = 'Purok 3'
+        self.buyer.latitude = 16.0
+        self.buyer.longitude = 120.0
+        self.buyer.location_source = 'AUTO'
+        self.buyer.save(update_fields=['purok', 'latitude', 'longitude', 'location_source'])
+        wrong_location = SimpleNamespace(
+            latitude=16.05,
+            longitude=120.34,
+            raw={
+                'address': {
+                    'village': 'Lucao',
+                    'town': 'Dagupan',
+                    'state': 'Pangasinan',
+                }
+            },
+        )
+
+        with patch('core.geocode._geocode_query', return_value=wrong_location) as geocode_query, \
+                patch('core.geocode.time.sleep'):
+            result = geocode_buyer(self.buyer, force=True)
+
+        self.assertIsNone(result)
+        self.buyer.refresh_from_db()
+        self.assertIsNone(self.buyer.latitude)
+        self.assertIsNone(self.buyer.longitude)
+        self.assertEqual(self.buyer.location_source, 'AUTO')
+        self.assertTrue(geocode_query.called)
+        for call in geocode_query.call_args_list:
+            self.assertIn('Barangay Poblacion', call.args[0])
+            self.assertNotEqual(call.args[0], 'Dagupan, Pangasinan, Philippines')
+            self.assertNotEqual(call.args[0], 'Pangasinan, Philippines')
+
+    def test_geocode_falls_back_to_verified_barangay_center(self):
+        self.buyer.purok = 'Purok 9'
+        self.buyer.save(update_fields=['purok'])
+        barangay_location = SimpleNamespace(
+            latitude=16.041,
+            longitude=120.331,
+            raw={
+                'address': {
+                    'village': 'Poblacion',
+                    'town': 'Dagupan',
+                    'state': 'Pangasinan',
+                }
+            },
+        )
+        queries = []
+
+        def fake_geocode(query, structured=None):
+            queries.append(query)
+            if query.startswith('Barangay Poblacion'):
+                return barangay_location
+            return None
+
+        with patch('core.geocode._geocode_query', side_effect=fake_geocode), \
+                patch('core.geocode.time.sleep'):
+            result = geocode_buyer(self.buyer, force=True)
+
+        self.assertEqual(result, (16.041, 120.331))
+        self.assertTrue(queries[-1].startswith('Barangay Poblacion'))
+        self.buyer.refresh_from_db()
+        self.assertAlmostEqual(self.buyer.latitude, 16.041)
+
+    def test_geocode_force_preserves_manual_pin(self):
+        self.buyer.latitude = 16.0433
+        self.buyer.longitude = 120.3333
+        self.buyer.location_source = 'MANUAL'
+        self.buyer.save(update_fields=['latitude', 'longitude', 'location_source'])
+
+        with patch('core.geocode._geocode_query') as geocode_query:
+            result = geocode_buyer(self.buyer, force=True)
+
+        self.assertEqual(result, (16.0433, 120.3333))
+        geocode_query.assert_not_called()
+
+    def test_geocode_all_force_only_updates_auto_buyers(self):
+        self.buyer.latitude = 16.0433
+        self.buyer.longitude = 120.3333
+        self.buyer.location_source = 'MANUAL'
+        self.buyer.save(update_fields=['latitude', 'longitude', 'location_source'])
+
+        self._auth(self.admin)
+        with patch('core.views.geocode_buyer', return_value=(16.04, 120.33)) as geocode:
+            response = self.client.post(
+                '/api/buyers/geocode_all/',
+                {'force': True},
+                format='json',
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {'geocoded': 1, 'total': 1})
+        geocode.assert_called_once_with(self.other_buyer, force=True)
+
     def test_set_location_pins_buyer_manually(self):
         self._auth(self.admin)
         response = self.client.post(
