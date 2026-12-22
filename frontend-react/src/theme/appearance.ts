@@ -1,19 +1,70 @@
+export type ThemeMode = 'light' | 'dark';
 export type FontFamilyKey = 'system' | 'arial' | 'verdana' | 'trebuchet' | 'georgia' | 'mono';
 export type FontSizeKey = 'small' | 'medium' | 'large' | 'xlarge';
 
+export type AppearanceColorKey =
+  | 'sidebar_bg'
+  | 'sidebar_text'
+  | 'sidebar_active_bg'
+  | 'sidebar_active_text'
+  | 'navbar_bg'
+  | 'navbar_text'
+  | 'dashboard_bg'
+  | 'surface_bg';
+
 export interface AppearanceSettings {
   id?: number;
+  theme_mode: ThemeMode;
   primary_color: string;
   font_family: FontFamilyKey;
   font_size: FontSizeKey;
+  sidebar_bg: string;
+  sidebar_text: string;
+  sidebar_active_bg: string;
+  sidebar_active_text: string;
+  navbar_bg: string;
+  navbar_text: string;
+  dashboard_bg: string;
+  surface_bg: string;
   updated_at?: string;
 }
 
+export interface ResolvedAppearanceColors {
+  sidebar_bg: string;
+  sidebar_text: string;
+  sidebar_active_bg: string;
+  sidebar_active_text: string;
+  navbar_bg: string;
+  navbar_text: string;
+  dashboard_bg: string;
+  surface_bg: string;
+}
+
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
+  theme_mode: 'light',
   primary_color: '#059669',
   font_family: 'system',
   font_size: 'medium',
+  sidebar_bg: '',
+  sidebar_text: '',
+  sidebar_active_bg: '',
+  sidebar_active_text: '',
+  navbar_bg: '',
+  navbar_text: '',
+  dashboard_bg: '',
+  surface_bg: '',
 };
+
+export const OPTIONAL_COLOR_FIELDS: AppearanceColorKey[] = [
+  'sidebar_bg',
+  'sidebar_text',
+  'sidebar_active_bg',
+  'sidebar_active_text',
+  'navbar_bg',
+  'navbar_text',
+  'dashboard_bg',
+  'surface_bg',
+];
 
 export const COLOR_PALETTES = [
   { name: 'Emerald', value: '#059669' },
@@ -24,6 +75,35 @@ export const COLOR_PALETTES = [
   { name: 'Amber', value: '#D97706' },
   { name: 'Teal', value: '#0D9488' },
   { name: 'Slate', value: '#475569' },
+];
+
+export const SURFACE_PRESETS = [
+  { name: 'White', value: '#FFFFFF' },
+  { name: 'Mist', value: '#F8FAFC' },
+  { name: 'Cloud', value: '#F1F5F9' },
+  { name: 'Slate', value: '#E2E8F0' },
+  { name: 'Ink', value: '#0F172A' },
+  { name: 'Night', value: '#111827' },
+  { name: 'Navy', value: '#1E293B' },
+  { name: 'Deep', value: '#020617' },
+];
+
+export const TEXT_PRESETS = [
+  { name: 'Ink', value: '#0F172A' },
+  { name: 'Slate', value: '#334155' },
+  { name: 'Muted', value: '#64748B' },
+  { name: 'White', value: '#FFFFFF' },
+  { name: 'Soft', value: '#E2E8F0' },
+  { name: 'Mist', value: '#CBD5E1' },
+];
+
+export const NAVIGATION_PRESETS = [
+  { name: 'White', value: '#FFFFFF' },
+  { name: 'Mist', value: '#F8FAFC' },
+  { name: 'Navy', value: '#1E293B' },
+  { name: 'Ink', value: '#0F172A' },
+  { name: 'Forest', value: '#022C22' },
+  { name: 'Indigo', value: '#1E1B4B' },
 ];
 
 export const FONT_FAMILY_OPTIONS: {
@@ -74,13 +154,46 @@ export const FONT_SIZE_OPTIONS: {
   { value: 'xlarge', label: 'Extra large', px: 20 },
 ];
 
-export const normalizeHexColor = (value: string) => {
-  const color = value.trim();
-  return /^#[0-9A-Fa-f]{6}$/.test(color) ? color.toUpperCase() : DEFAULT_APPEARANCE.primary_color;
+export const normalizeOptionalHexColor = (value?: string | null) => {
+  const color = (value || '').trim();
+  return /^#[0-9A-Fa-f]{6}$/.test(color) ? color.toUpperCase() : '';
+};
+
+export const normalizeHexColor = (value: string, fallback = DEFAULT_APPEARANCE.primary_color) => {
+  const color = normalizeOptionalHexColor(value);
+  return color || fallback;
+};
+
+export const normalizeAppearance = (
+  value: Partial<AppearanceSettings> | null | undefined
+): AppearanceSettings => {
+  const fontFamily = FONT_FAMILY_OPTIONS.some((option) => option.value === value?.font_family)
+    ? (value?.font_family as FontFamilyKey)
+    : DEFAULT_APPEARANCE.font_family;
+  const fontSize = FONT_SIZE_OPTIONS.some((option) => option.value === value?.font_size)
+    ? (value?.font_size as FontSizeKey)
+    : DEFAULT_APPEARANCE.font_size;
+
+  return {
+    ...(value?.id != null ? { id: value.id } : {}),
+    ...(value?.updated_at ? { updated_at: value.updated_at } : {}),
+    theme_mode: value?.theme_mode === 'dark' ? 'dark' : 'light',
+    primary_color: normalizeHexColor(value?.primary_color || DEFAULT_APPEARANCE.primary_color),
+    font_family: fontFamily,
+    font_size: fontSize,
+    sidebar_bg: normalizeOptionalHexColor(value?.sidebar_bg),
+    sidebar_text: normalizeOptionalHexColor(value?.sidebar_text),
+    sidebar_active_bg: normalizeOptionalHexColor(value?.sidebar_active_bg),
+    sidebar_active_text: normalizeOptionalHexColor(value?.sidebar_active_text),
+    navbar_bg: normalizeOptionalHexColor(value?.navbar_bg),
+    navbar_text: normalizeOptionalHexColor(value?.navbar_text),
+    dashboard_bg: normalizeOptionalHexColor(value?.dashboard_bg),
+    surface_bg: normalizeOptionalHexColor(value?.surface_bg),
+  };
 };
 
 const hexToRgb = (hex: string) => {
-  const value = normalizeHexColor(hex).slice(1);
+  const value = normalizeOptionalHexColor(hex).slice(1);
   return {
     r: parseInt(value.slice(0, 2), 16),
     g: parseInt(value.slice(2, 4), 16),
@@ -102,6 +215,9 @@ const mixRgb = (
   g: from.g + (to.g - from.g) * weight,
   b: from.b + (to.b - from.b) * weight,
 });
+
+const mixHex = (from: string, to: string, weight: number) =>
+  rgbToHex(mixRgb(hexToRgb(from), hexToRgb(to), weight));
 
 const WHITE = { r: 255, g: 255, b: 255 };
 const BLACK = { r: 0, g: 0, b: 0 };
@@ -141,14 +257,52 @@ const buildBrandPalette = (hex: string) => {
   };
 };
 
+const buildAutoColors = (
+  themeMode: ThemeMode,
+  palette: ReturnType<typeof buildBrandPalette>
+): ResolvedAppearanceColors => {
+  const dark = themeMode === 'dark';
+  return {
+    sidebar_bg: dark ? '#0F172A' : '#FFFFFF',
+    sidebar_text: dark ? '#CBD5E1' : '#475569',
+    sidebar_active_bg: dark ? palette[950] : palette[50],
+    sidebar_active_text: dark ? palette[300] : palette[700],
+    navbar_bg: dark ? '#0F172A' : '#FFFFFF',
+    navbar_text: dark ? '#CBD5E1' : '#475569',
+    dashboard_bg: dark ? '#020617' : '#F8FAFC',
+    surface_bg: dark ? '#0F172A' : '#FFFFFF',
+  };
+};
+
+export const resolveAppearanceColors = (
+  settings: AppearanceSettings
+): ResolvedAppearanceColors => {
+  const normalized = normalizeAppearance(settings);
+  const palette = buildBrandPalette(normalized.primary_color);
+  const auto = buildAutoColors(normalized.theme_mode, palette);
+
+  return {
+    sidebar_bg: normalized.sidebar_bg || auto.sidebar_bg,
+    sidebar_text: normalized.sidebar_text || auto.sidebar_text,
+    sidebar_active_bg: normalized.sidebar_active_bg || auto.sidebar_active_bg,
+    sidebar_active_text: normalized.sidebar_active_text || auto.sidebar_active_text,
+    navbar_bg: normalized.navbar_bg || auto.navbar_bg,
+    navbar_text: normalized.navbar_text || auto.navbar_text,
+    dashboard_bg: normalized.dashboard_bg || auto.dashboard_bg,
+    surface_bg: normalized.surface_bg || auto.surface_bg,
+  };
+};
+
 export const buildAppearanceVariables = (settings: AppearanceSettings) => {
-  const palette = buildBrandPalette(settings.primary_color);
+  const normalized = normalizeAppearance(settings);
+  const palette = buildBrandPalette(normalized.primary_color);
   const font =
-    FONT_FAMILY_OPTIONS.find((option) => option.value === settings.font_family) ||
+    FONT_FAMILY_OPTIONS.find((option) => option.value === normalized.font_family) ||
     FONT_FAMILY_OPTIONS[0];
   const size =
-    FONT_SIZE_OPTIONS.find((option) => option.value === settings.font_size) ||
+    FONT_SIZE_OPTIONS.find((option) => option.value === normalized.font_size) ||
     FONT_SIZE_OPTIONS[1];
+  const colors = resolveAppearanceColors(normalized);
 
   return {
     '--brand-50': palette[50],
@@ -164,8 +318,44 @@ export const buildAppearanceVariables = (settings: AppearanceSettings) => {
     '--brand-950': palette[950],
     '--app-font-family': font.stack,
     '--app-font-size': `${size.px}px`,
+    '--app-page-bg': colors.dashboard_bg,
+    '--app-surface-bg': colors.surface_bg,
+    '--app-sidebar-bg': colors.sidebar_bg,
+    '--app-sidebar-text': colors.sidebar_text,
+    '--app-sidebar-active-bg': colors.sidebar_active_bg,
+    '--app-sidebar-active-text': colors.sidebar_active_text,
+    '--app-sidebar-hover-bg': mixHex(colors.sidebar_bg, colors.sidebar_text, 0.09),
+    '--app-navbar-bg': colors.navbar_bg,
+    '--app-navbar-text': colors.navbar_text,
+    '--app-navbar-hover-bg': mixHex(colors.navbar_bg, colors.navbar_text, 0.09),
   };
 };
+
+export const APPEARANCE_VARIABLE_KEYS = [
+  '--brand-50',
+  '--brand-100',
+  '--brand-200',
+  '--brand-300',
+  '--brand-400',
+  '--brand-500',
+  '--brand-600',
+  '--brand-700',
+  '--brand-800',
+  '--brand-900',
+  '--brand-950',
+  '--app-font-family',
+  '--app-font-size',
+  '--app-page-bg',
+  '--app-surface-bg',
+  '--app-sidebar-bg',
+  '--app-sidebar-text',
+  '--app-sidebar-active-bg',
+  '--app-sidebar-active-text',
+  '--app-sidebar-hover-bg',
+  '--app-navbar-bg',
+  '--app-navbar-text',
+  '--app-navbar-hover-bg',
+];
 
 export const applyAppearanceVariables = (variables: Record<string, string>) => {
   if (typeof document === 'undefined') return;
@@ -173,9 +363,14 @@ export const applyAppearanceVariables = (variables: Record<string, string>) => {
   Object.entries(variables).forEach(([name, value]) => {
     root.style.setProperty(name, value);
   });
-  if (variables['--app-font-size']) {
-    root.style.fontSize = variables['--app-font-size'];
-  }
+};
+
+export const clearAppearanceVariables = () => {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  APPEARANCE_VARIABLE_KEYS.forEach((name) => {
+    root.style.removeProperty(name);
+  });
 };
 
 export const applyAppearanceToDocument = (settings: AppearanceSettings) => {

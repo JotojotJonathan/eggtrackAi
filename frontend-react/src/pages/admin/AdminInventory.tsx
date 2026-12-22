@@ -29,7 +29,7 @@ import type {
 } from '../../api/api';
 import ExportButton from '../../components/ExportButton';
 import StatusPill from '../../components/StatusPill';
-import { useTheme } from '../../context/ThemeContext';
+import { useAdminAppearance } from '../../context/AdminAppearanceContext';
 import {
   Button,
   Card,
@@ -85,7 +85,8 @@ const getErrorMessage = (error: any) => {
 };
 
 const AdminInventory = () => {
-  const { dark } = useTheme();
+  const { appearance } = useAdminAppearance();
+  const dark = appearance.theme_mode === 'dark';
   const [stock, setStock] = useState<InventorySummary>(EMPTY_STOCK);
   const [history, setHistory] = useState<InventoryHistoryEntry[]>([]);
   const [logs, setLogs] = useState<StockLog[]>([]);

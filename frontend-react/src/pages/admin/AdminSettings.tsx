@@ -1,25 +1,78 @@
 import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import Icon from '../../components/Icon';
-import { Button, Card, Field, Input, PageHeader, Select } from '../../components/ui';
-import { useTheme } from '../../context/ThemeContext';
+import type { IconName } from '../../components/Icon';
+import ColorField from '../../components/ColorField';
+import { Button, Card, Field, PageHeader, Select } from '../../components/ui';
+import { useAdminAppearance } from '../../context/AdminAppearanceContext';
 import {
   COLOR_PALETTES,
   DEFAULT_APPEARANCE,
   FONT_FAMILY_OPTIONS,
   FONT_SIZE_OPTIONS,
-  applyAppearanceToDocument,
-  normalizeHexColor,
+  NAVIGATION_PRESETS,
+  OPTIONAL_COLOR_FIELDS,
+  SURFACE_PRESETS,
+  TEXT_PRESETS,
+  normalizeAppearance,
+  resolveAppearanceColors,
 } from '../../theme/appearance';
-import type { AppearanceSettings, FontFamilyKey, FontSizeKey } from '../../theme/appearance';
+import type {
+  AppearanceColorKey,
+  AppearanceSettings,
+  FontFamilyKey,
+  FontSizeKey,
+  ThemeMode,
+} from '../../theme/appearance';
 
 const HEX_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 
 const appearanceSignature = (settings: AppearanceSettings) =>
-  `${normalizeHexColor(settings.primary_color)}|${settings.font_family}|${settings.font_size}`;
+  JSON.stringify({
+    theme_mode: settings.theme_mode,
+    primary_color: settings.primary_color.toUpperCase(),
+    font_family: settings.font_family,
+    font_size: settings.font_size,
+    ...OPTIONAL_COLOR_FIELDS.reduce<Record<string, string>>((values, field) => {
+      values[field] = settings[field].toUpperCase();
+      return values;
+    }, {}),
+  });
+
+const getErrorMessage = (error: unknown) => {
+  const data = (error as { response?: { data?: Record<string, unknown> } })?.response?.data;
+  if (!data) return 'Could not save appearance settings';
+  if (typeof data.detail === 'string') return data.detail;
+  if (typeof data.error === 'string') return data.error;
+  const firstValue = Object.values(data)[0];
+  if (Array.isArray(firstValue) && typeof firstValue[0] === 'string') return firstValue[0];
+  if (typeof firstValue === 'string') return firstValue;
+  return 'Could not save appearance settings';
+};
+
+const SectionHeading = ({
+  icon,
+  title,
+  description,
+}: {
+  icon: IconName;
+  title: string;
+  description: string;
+}) => (
+  <div className="flex items-start gap-3">
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300">
+      <Icon name={icon} className="h-4 w-4" />
+    </span>
+    <div>
+      <h2 className="text-base font-semibold text-slate-900 dark:text-white">{title}</h2>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{description}</p>
+    </div>
+  </div>
+);
 
 const AdminSettings = () => {
-  const { appearance, appearanceLoading, saveAppearance, resetAppearance } = useTheme();
+  const { appearance, appearanceLoading, saveAppearance, resetAppearance, previewAppearance } =
+    useAdminAppearance();
   const [draft, setDraft] = useState<AppearanceSettings>(appearance);
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -27,55 +80,53 @@ const AdminSettings = () => {
 
   useEffect(() => {
     savedAppearanceRef.current = appearance;
-  }, [appearance]);
-
-  useEffect(() => {
     setDraft(appearance);
   }, [appearance]);
 
   useEffect(() => {
-    applyAppearanceToDocument(draft);
-  }, [draft]);
+    previewAppearance(draft);
+  }, [draft, previewAppearance]);
 
   useEffect(
     () => () => {
-      applyAppearanceToDocument(savedAppearanceRef.current);
+      previewAppearance(savedAppearanceRef.current);
     },
-    []
+    [previewAppearance]
   );
 
-  const hexValid = HEX_PATTERN.test(draft.primary_color);
+  const primaryValid = HEX_PATTERN.test(draft.primary_color);
+  const invalidColorField = OPTIONAL_COLOR_FIELDS.find(
+    (field) => draft[field] !== '' && !HEX_PATTERN.test(draft[field])
+  );
+  const colorsValid = !invalidColorField;
   const dirty = appearanceSignature(draft) !== appearanceSignature(appearance);
-  const normalizedDraft = {
-    ...draft,
-    primary_color: normalizeHexColor(draft.primary_color),
+  const normalizedDraft = normalizeAppearance(draft);
+  const effectiveColors = resolveAppearanceColors(normalizedDraft);
+
+  const updateColor = (field: AppearanceColorKey, value: string) => {
+    setDraft((current) => ({ ...current, [field]: value }));
   };
 
-  const handleColorText = (value: string) => {
-    setDraft((current) => ({
-      ...current,
-      primary_color: value.toUpperCase().slice(0, 7),
-    }));
+  const setThemeMode = (theme_mode: ThemeMode) => {
+    setDraft((current) => ({ ...current, theme_mode }));
   };
 
   const handleSave = async () => {
-    if (!hexValid) {
-      toast.error('Enter a valid 6-digit hex color, for example #059669');
+    if (!primaryValid) {
+      toast.error('Enter a valid 6-digit hex color for the brand accent');
+      return;
+    }
+    if (!colorsValid) {
+      toast.error('Enter valid 6-digit hex colors or use auto for color fields');
       return;
     }
     setSaving(true);
     try {
       const saved = await saveAppearance(normalizedDraft);
       setDraft(saved);
-      toast.success('Appearance saved');
+      toast.success('Admin appearance saved');
     } catch (error: unknown) {
-      const message =
-        (error as { response?: { data?: { detail?: string; primary_color?: string[] } } })?.response?.data
-          ?.detail ||
-        (error as { response?: { data?: { primary_color?: string[] } } })?.response?.data
-          ?.primary_color?.[0] ||
-        'Could not save appearance settings';
-      toast.error(message);
+      toast.error(getErrorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -87,14 +138,14 @@ const AdminSettings = () => {
   };
 
   const handleReset = async () => {
-    if (!window.confirm('Reset appearance to the default theme for all users?')) return;
+    if (!window.confirm('Reset Admin Panel appearance to the default theme?')) return;
     setResetting(true);
     try {
       const saved = await resetAppearance();
       setDraft(saved);
-      toast.success('Appearance reset to defaults');
-    } catch {
-      toast.error('Could not reset appearance settings');
+      toast.success('Admin appearance reset to defaults');
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error));
     } finally {
       setResetting(false);
     }
@@ -103,7 +154,11 @@ const AdminSettings = () => {
   if (appearanceLoading) {
     return (
       <div>
-        <PageHeader title="Appearance" description="Customize the shared look and feel of EggTrack." icon="settings" />
+        <PageHeader
+          title="Appearance"
+          description="Applies to the Admin Panel only."
+          icon="settings"
+        />
         <Card className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
           Loading appearance settings...
         </Card>
@@ -115,7 +170,7 @@ const AdminSettings = () => {
     <div>
       <PageHeader
         title="Appearance"
-        description="Customize the primary color and typography for everyone using EggTrack."
+        description="Applies to the Admin Panel only. Buyer, worker, delivery, and login screens keep their existing design."
         icon="settings"
         actions={
           <Button
@@ -129,92 +184,71 @@ const AdminSettings = () => {
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="space-y-6">
-          <Card className="p-5 sm:p-6">
-            <div className="flex items-start gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300">
-                <Icon name="settings" className="h-4 w-4" />
-              </span>
-              <div>
-                <h2 className="text-base font-semibold text-slate-900 dark:text-white">Primary color</h2>
-                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                  Used for buttons, links, active navigation, focus rings, and highlights. Status colors stay
-                  semantic.
-                </p>
-              </div>
-            </div>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="space-y-5">
+          <Card className="p-5">
+            <SectionHeading
+              icon="settings"
+              title="Theme & brand"
+              description="Choose the Admin Panel color mode and accent color for buttons, links, and highlights."
+            />
 
-            <div className="mt-5 grid grid-cols-4 gap-3 sm:grid-cols-8">
-              {COLOR_PALETTES.map((palette) => {
-                const selected = normalizeHexColor(draft.primary_color) === palette.value;
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              {(['light', 'dark'] as ThemeMode[]).map((mode) => {
+                const selected = draft.theme_mode === mode;
                 return (
                   <button
-                    key={palette.value}
+                    key={mode}
                     type="button"
-                    onClick={() => setDraft({ ...draft, primary_color: palette.value })}
-                    className={`group flex flex-col items-center gap-2 rounded-xl border p-2 text-xs font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                    onClick={() => setThemeMode(mode)}
+                    aria-pressed={selected}
+                    className={`flex items-center gap-3 rounded-xl border p-3 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                       selected
                         ? 'border-brand-500 bg-brand-50 text-brand-800 dark:bg-brand-950/60 dark:text-brand-200'
-                        : 'border-slate-200 text-slate-600 hover:border-brand-300 dark:border-slate-700 dark:text-slate-300'
+                        : 'border-slate-200 text-slate-700 hover:border-brand-300 dark:border-slate-700 dark:text-slate-300'
                     }`}
-                    aria-pressed={selected}
                   >
                     <span
-                      className="flex h-9 w-full items-center justify-center rounded-lg shadow-sm ring-1 ring-black/5"
-                      style={{ backgroundColor: palette.value }}
+                      className={`flex h-9 w-9 items-center justify-center rounded-lg ${
+                        mode === 'light'
+                          ? 'bg-amber-50 text-amber-600'
+                          : 'bg-slate-900 text-slate-100'
+                      }`}
                     >
-                      {selected && <Icon name="check" className="h-4 w-4 text-white" />}
+                      <Icon name={mode === 'light' ? 'sun' : 'moon'} className="h-4 w-4" />
                     </span>
-                    <span>{palette.name}</span>
+                    <span>
+                      <span className="block text-sm font-semibold">
+                        {mode === 'light' ? 'Light mode' : 'Dark mode'}
+                      </span>
+                      <span className="block text-xs opacity-70">
+                        {mode === 'light' ? 'Bright workspace' : 'Dim workspace'}
+                      </span>
+                    </span>
                   </button>
                 );
               })}
             </div>
 
-            <div className="mt-5 grid gap-4 sm:grid-cols-[160px_minmax(0,1fr)]">
-              <Field label="Custom color" hint="Pick any color">
-                <input
-                  type="color"
-                  value={hexValid ? draft.primary_color : DEFAULT_APPEARANCE.primary_color}
-                  onChange={(event) => setDraft({ ...draft, primary_color: event.target.value.toUpperCase() })}
-                  className="h-[38px] w-full cursor-pointer rounded-lg border border-slate-300 bg-white p-1 dark:border-slate-700 dark:bg-slate-900"
-                  aria-label="Pick a custom primary color"
-                />
-              </Field>
-              <Field
-                label="Hex value"
-                hint={hexValid ? `Current color: ${draft.primary_color}` : 'Use a 6-digit hex color such as #059669'}
-              >
-                <Input
-                  value={draft.primary_color}
-                  onChange={(event) => handleColorText(event.target.value)}
-                  placeholder="#059669"
-                  maxLength={7}
-                  spellCheck={false}
-                  aria-invalid={!hexValid}
-                />
-              </Field>
+            <div className="mt-4">
+              <ColorField
+                label="Brand accent"
+                hint="Used for primary buttons, links, focus rings, and active highlights."
+                value={draft.primary_color}
+                fallback={DEFAULT_APPEARANCE.primary_color}
+                presets={COLOR_PALETTES}
+                onChange={(value) => setDraft({ ...draft, primary_color: value })}
+                error={primaryValid ? undefined : 'Enter a valid 6-digit hex color.'}
+              />
             </div>
-            {!hexValid && (
-              <p className="mt-2 text-xs font-medium text-red-600 dark:text-red-400">
-                Enter a valid hex color to save.
-              </p>
-            )}
           </Card>
 
-          <Card className="p-5 sm:p-6">
-            <div className="flex items-start gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300">
-                <Icon name="eye" className="h-4 w-4" />
-              </span>
-              <div>
-                <h2 className="text-base font-semibold text-slate-900 dark:text-white">Typography</h2>
-                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                  Changes the font family and base text size across the interface.
-                </p>
-              </div>
-            </div>
+          <Card className="p-5">
+            <SectionHeading
+              icon="eye"
+              title="Typography"
+              description="Set the Admin Panel font family and base text size."
+            />
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <Field label="Font family">
@@ -247,26 +281,134 @@ const AdminSettings = () => {
               </Field>
             </div>
 
-            <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
-              <p className="text-lg font-semibold text-slate-900 dark:text-white">
+            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
+              <p className="text-base font-semibold text-slate-900 dark:text-white">
                 Fresh eggs, delivered on time.
               </p>
               <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                This is how body text looks with the selected font and size. The quick brown fox jumps over the
-                lazy dog. 0123456789
+                This is how Admin Panel body text looks with the selected font and size. 0123456789
               </p>
             </div>
           </Card>
 
+          <Card className="p-5">
+            <SectionHeading
+              icon="dashboard"
+              title="Sidebar colors"
+              description="Customize the Admin Panel sidebar background, labels, and active navigation item."
+            />
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <ColorField
+                label="Background"
+                value={draft.sidebar_bg}
+                fallback={effectiveColors.sidebar_bg}
+                presets={NAVIGATION_PRESETS}
+                onChange={(value) => updateColor('sidebar_bg', value)}
+                onAuto={() => updateColor('sidebar_bg', '')}
+              />
+              <ColorField
+                label="Text"
+                value={draft.sidebar_text}
+                fallback={effectiveColors.sidebar_text}
+                presets={TEXT_PRESETS}
+                onChange={(value) => updateColor('sidebar_text', value)}
+                onAuto={() => updateColor('sidebar_text', '')}
+              />
+              <ColorField
+                label="Active background"
+                value={draft.sidebar_active_bg}
+                fallback={effectiveColors.sidebar_active_bg}
+                presets={COLOR_PALETTES}
+                onChange={(value) => updateColor('sidebar_active_bg', value)}
+                onAuto={() => updateColor('sidebar_active_bg', '')}
+              />
+              <ColorField
+                label="Active text"
+                value={draft.sidebar_active_text}
+                fallback={effectiveColors.sidebar_active_text}
+                presets={TEXT_PRESETS}
+                onChange={(value) => updateColor('sidebar_active_text', value)}
+                onAuto={() => updateColor('sidebar_active_text', '')}
+              />
+            </div>
+          </Card>
+
+          <Card className="p-5">
+            <SectionHeading
+              icon="reports"
+              title="Navbar colors"
+              description="Customize the Admin Panel top bar background and text."
+            />
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <ColorField
+                label="Background"
+                value={draft.navbar_bg}
+                fallback={effectiveColors.navbar_bg}
+                presets={NAVIGATION_PRESETS}
+                onChange={(value) => updateColor('navbar_bg', value)}
+                onAuto={() => updateColor('navbar_bg', '')}
+              />
+              <ColorField
+                label="Text"
+                value={draft.navbar_text}
+                fallback={effectiveColors.navbar_text}
+                presets={TEXT_PRESETS}
+                onChange={(value) => updateColor('navbar_text', value)}
+                onAuto={() => updateColor('navbar_text', '')}
+              />
+            </div>
+          </Card>
+
+          <Card className="p-5">
+            <SectionHeading
+              icon="inventory"
+              title="Dashboard & background"
+              description="Set the Admin Panel page background and card surface color."
+            />
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <ColorField
+                label="Page background"
+                value={draft.dashboard_bg}
+                fallback={effectiveColors.dashboard_bg}
+                presets={SURFACE_PRESETS}
+                onChange={(value) => updateColor('dashboard_bg', value)}
+                onAuto={() => updateColor('dashboard_bg', '')}
+              />
+              <ColorField
+                label="Card surface"
+                value={draft.surface_bg}
+                fallback={effectiveColors.surface_bg}
+                presets={SURFACE_PRESETS}
+                onChange={(value) => updateColor('surface_bg', value)}
+                onAuto={() => updateColor('surface_bg', '')}
+              />
+            </div>
+          </Card>
+
+          {!colorsValid && (
+            <p className="text-xs font-medium text-red-600 dark:text-red-400">
+              Enter valid 6-digit hex colors or use auto before saving.
+            </p>
+          )}
+
           <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={handleSave} icon="check" disabled={saving || resetting || !dirty || !hexValid}>
+            <Button
+              onClick={handleSave}
+              icon="check"
+              disabled={saving || resetting || !dirty || !primaryValid || !colorsValid}
+            >
               {saving ? 'Saving...' : 'Save changes'}
             </Button>
-            <Button variant="outline" icon="x" onClick={handleDiscard} disabled={saving || resetting || !dirty}>
+            <Button
+              variant="outline"
+              icon="x"
+              onClick={handleDiscard}
+              disabled={saving || resetting || !dirty}
+            >
               Discard preview
             </Button>
             <span className="text-xs text-slate-500 dark:text-slate-400">
-              {dirty ? 'Preview is not saved yet.' : 'Saved appearance is live.'}
+              {dirty ? 'Preview is not saved yet.' : 'Saved Admin Panel appearance is live.'}
             </span>
           </div>
         </div>
@@ -274,58 +416,83 @@ const AdminSettings = () => {
         <div className="space-y-4 xl:sticky xl:top-6 xl:self-start">
           <Card className="overflow-hidden">
             <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-3">
                 <p className="text-sm font-semibold text-slate-900 dark:text-white">Live preview</p>
                 <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700 dark:bg-brand-950 dark:text-brand-300">
-                  {draft.font_size}
+                  {draft.theme_mode === 'dark' ? 'Dark' : 'Light'}
                 </span>
               </div>
             </div>
-            <div className="space-y-4 p-4">
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950/40">
-                <div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Today&apos;s production</p>
-                  <p className="text-2xl font-bold text-slate-900 dark:text-white">1,248 eggs</p>
+
+            <div className="p-4">
+              <div className="overflow-hidden rounded-xl border border-slate-200 shadow-inner dark:border-slate-800">
+                <div className="flex h-56">
+                  <div className="hidden w-24 shrink-0 flex-col bg-app-sidebar p-2.5 text-app-sidebar-text sm:flex">
+                    <div className="flex items-center gap-1.5 px-1">
+                      <span className="h-2.5 w-2.5 rounded-full bg-brand-500" />
+                      <span className="text-[10px] font-bold">EggTrack</span>
+                    </div>
+                    <div className="mt-4 space-y-1">
+                      <div className="rounded-md bg-app-sidebar-active px-2 py-1 text-[10px] font-semibold text-app-sidebar-active-text">
+                        Dashboard
+                      </div>
+                      <div className="px-2 py-1 text-[10px] opacity-80">Production</div>
+                      <div className="px-2 py-1 text-[10px] opacity-80">Orders</div>
+                      <div className="px-2 py-1 text-[10px] opacity-80">Buyers</div>
+                    </div>
+                    <div className="mt-auto rounded-md bg-app-sidebar-hover px-2 py-1.5 text-[9px] opacity-80">
+                      Administrator
+                    </div>
+                  </div>
+
+                  <div className="flex min-w-0 flex-1 flex-col bg-app-page">
+                    <div className="flex h-8 shrink-0 items-center justify-between border-b border-slate-200 bg-app-navbar px-3 text-app-navbar-text dark:border-slate-800">
+                      <span className="text-[10px] font-medium">Admin workspace</span>
+                      <span className="h-2 w-2 rounded-full bg-brand-500" />
+                    </div>
+
+                    <div className="flex-1 space-y-2 overflow-hidden p-3">
+                      <div className="rounded-lg border border-slate-200 bg-app-surface p-2.5 shadow-sm dark:border-slate-800">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                              Today&apos;s production
+                            </p>
+                            <p className="text-base font-bold text-slate-900 dark:text-white">
+                              1,248 eggs
+                            </p>
+                          </div>
+                          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300">
+                            <Icon name="egg" className="h-3.5 w-3.5" />
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="rounded-lg border border-brand-200 bg-brand-50 p-2 text-[10px] font-medium text-brand-800 dark:border-brand-900 dark:bg-brand-950 dark:text-brand-200">
+                        Brand accent sample
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-md bg-brand-600 px-2 py-1 text-[10px] font-semibold text-white">
+                          View orders
+                        </span>
+                        <span className="rounded-md border border-slate-300 px-2 py-1 text-[10px] font-medium text-slate-600 dark:border-slate-700 dark:text-slate-300">
+                          Reports
+                        </span>
+                        <span className="text-[10px] font-medium text-brand-600 underline-offset-2 dark:text-brand-400">
+                          Brand link
+                        </span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300">
-                  <Icon name="egg" className="h-5 w-5" />
-                </span>
-              </div>
-              <div className="rounded-xl border border-brand-200 bg-brand-50 p-3 dark:border-brand-900 dark:bg-brand-950/50">
-                <p className="text-xs font-semibold uppercase tracking-wide text-brand-700 dark:text-brand-300">
-                  Next delivery
-                </p>
-                <p className="mt-1 text-sm text-slate-700 dark:text-slate-200">
-                  Order EGG-2026-0042 is ready for dispatch.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" icon="orders">
-                  View orders
-                </Button>
-                <Button size="sm" variant="outline" icon="truck">
-                  Assign delivery
-                </Button>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-xs font-semibold text-brand-800 dark:bg-brand-900 dark:text-brand-200">
-                  Active
-                </span>
-                <a href="#preview" className="text-sm font-medium text-brand-600 underline-offset-2 hover:underline dark:text-brand-400">
-                  Brand link
-                </a>
-              </div>
-              <div className="rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-950/40">
-                <p className="text-sm font-medium text-slate-900 dark:text-white">Sample card title</p>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  Font and color changes apply immediately.
-                </p>
               </div>
             </div>
           </Card>
+
           <p className="px-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-            The selected brand color is automatically shaded to keep white button text readable. Light and dark
-            mode preferences remain per device.
+            Admin appearance is stored in the database and applies only inside the Admin Panel. Buyer,
+            worker, delivery, and login screens are not affected.
           </p>
         </div>
       </div>

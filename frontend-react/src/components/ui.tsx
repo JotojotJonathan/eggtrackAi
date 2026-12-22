@@ -4,7 +4,7 @@ import Icon from './Icon';
 import type { IconName } from './Icon';
 
 export const Card = ({ className = '', children }: { className?: string; children: ReactNode }) => (
-  <div className={`rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 ${className}`}>
+  <div className={`rounded-2xl border border-slate-200 bg-app-surface shadow-sm dark:border-slate-800 ${className}`}>
     {children}
   </div>
 );

@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
+import { AdminAppearanceProvider } from './context/AdminAppearanceContext';
 import ProtectedRoute from './components/ProtectedRoute';
 
 import AdminLayout from './layouts/AdminLayout';
@@ -78,7 +79,7 @@ function App() {
               <Route path="/delivery" element={<Delivery />} />
             </Route>
 
-            <Route element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminLayout /></ProtectedRoute>}>
+            <Route element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminAppearanceProvider><AdminLayout /></AdminAppearanceProvider></ProtectedRoute>}>
               <Route path="/admin" element={<AdminDashboard />} />
               <Route path="/admin/production" element={<AdminProduction />} />
               <Route path="/admin/orders" element={<AdminOrders />} />

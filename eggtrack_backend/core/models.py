@@ -564,7 +564,12 @@ class DeliveryRating(models.Model):
 
 
 class AppearanceSettings(models.Model):
-    """Global appearance settings shared by all users."""
+    """Admin-panel appearance settings."""
+    THEME_MODE_CHOICES = [
+        ('light', 'Light'),
+        ('dark', 'Dark'),
+    ]
+
     FONT_CHOICES = [
         ('system', 'System'),
         ('arial', 'Arial'),
@@ -581,6 +586,11 @@ class AppearanceSettings(models.Model):
         ('xlarge', 'Extra Large'),
     ]
 
+    theme_mode = models.CharField(
+        max_length=10,
+        choices=THEME_MODE_CHOICES,
+        default='light',
+    )
     primary_color = models.CharField(max_length=7, default='#059669')
     font_family = models.CharField(
         max_length=20,
@@ -592,11 +602,19 @@ class AppearanceSettings(models.Model):
         choices=FONT_SIZE_CHOICES,
         default='medium',
     )
+    sidebar_bg = models.CharField(max_length=7, blank=True, default='')
+    sidebar_text = models.CharField(max_length=7, blank=True, default='')
+    sidebar_active_bg = models.CharField(max_length=7, blank=True, default='')
+    sidebar_active_text = models.CharField(max_length=7, blank=True, default='')
+    navbar_bg = models.CharField(max_length=7, blank=True, default='')
+    navbar_text = models.CharField(max_length=7, blank=True, default='')
+    dashboard_bg = models.CharField(max_length=7, blank=True, default='')
+    surface_bg = models.CharField(max_length=7, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return f"Appearance ({self.primary_color})"
+        return f"Appearance ({self.theme_mode}, {self.primary_color})"
 
     def save(self, *args, **kwargs):
         self.pk = 1

@@ -14,7 +14,7 @@ interface NotificationItem {
   created_at: string;
 }
 
-const NotificationBell = () => {
+const NotificationBell = ({ inheritColor = false }: { inheritColor?: boolean }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -78,7 +78,11 @@ const NotificationBell = () => {
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="relative rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+        className={`relative rounded-lg p-2 transition ${
+          inheritColor
+            ? 'text-app-navbar-text hover:bg-app-navbar-hover'
+            : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
+        }`}
         title="Notifications"
         aria-label="Notifications"
       >
@@ -91,7 +95,7 @@ const NotificationBell = () => {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
+        <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-app-surface shadow-xl dark:border-slate-700">
           <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/60">
             <span className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
               <Icon name="alerts" className="h-4 w-4" />
