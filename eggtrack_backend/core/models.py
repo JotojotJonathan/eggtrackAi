@@ -561,3 +561,43 @@ class DeliveryRating(models.Model):
     
     class Meta:
         ordering = ['-created_at']
+
+
+class AppearanceSettings(models.Model):
+    """Global appearance settings shared by all users."""
+    FONT_CHOICES = [
+        ('system', 'System'),
+        ('arial', 'Arial'),
+        ('verdana', 'Verdana'),
+        ('trebuchet', 'Trebuchet MS'),
+        ('georgia', 'Georgia'),
+        ('mono', 'Monospace'),
+    ]
+
+    FONT_SIZE_CHOICES = [
+        ('small', 'Small'),
+        ('medium', 'Medium'),
+        ('large', 'Large'),
+        ('xlarge', 'Extra Large'),
+    ]
+
+    primary_color = models.CharField(max_length=7, default='#059669')
+    font_family = models.CharField(
+        max_length=20,
+        choices=FONT_CHOICES,
+        default='system',
+    )
+    font_size = models.CharField(
+        max_length=20,
+        choices=FONT_SIZE_CHOICES,
+        default='medium',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Appearance ({self.primary_color})"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)

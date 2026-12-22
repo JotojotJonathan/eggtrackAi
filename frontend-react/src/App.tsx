@@ -11,6 +11,7 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Worker from './pages/Worker';
 import Buyer from './pages/Buyer';
+import BuyerWelcome from './pages/BuyerWelcome';
 import Delivery from './pages/Delivery';
 import Profile from './pages/Profile';
 import BuyerTracking from './pages/BuyerTracking';
@@ -26,6 +27,7 @@ import AdminMapTracker from './pages/admin/AdminMapTracker';
 import AdminUsers from './pages/admin/AdminUsers';
 import AdminReports from './pages/admin/AdminReports';
 import AdminInventory from './pages/admin/AdminInventory';
+import AdminSettings from './pages/admin/AdminSettings';
 // import AdminRatings from './pages/admin/AdminRatings';
 import Register from './pages/Register';
 
@@ -69,6 +71,7 @@ function App() {
 
             <Route element={<ProtectedRoute allowedRoles={['BUYER', 'ADMIN']}><UserLayout /></ProtectedRoute>}>
               <Route path="/buyer" element={<Buyer />} />
+              <Route path="/buyer/welcome" element={<BuyerWelcome />} />
             </Route>
 
             <Route element={<ProtectedRoute allowedRoles={['DELIVERY', 'ADMIN']}><UserLayout /></ProtectedRoute>}>
@@ -87,6 +90,7 @@ function App() {
               <Route path="/admin/reports" element={<AdminReports />} />
               <Route path="/admin/inventory" element={<AdminInventory />} />
               <Route path="/admin/map" element={<AdminMapTracker />} />
+              <Route path="/admin/settings" element={<AdminSettings />} />
               {/* <Route path="/admin/ratings" element={<AdminRatings />} /> */}
             </Route>
 

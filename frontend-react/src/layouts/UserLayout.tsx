@@ -6,6 +6,7 @@ import NotificationBell from '../components/NotificationBell';
 import Brand from '../components/Brand';
 import Icon from '../components/Icon';
 import MediaImage from '../components/MediaImage';
+import type { IconName } from '../components/Icon';
 
 const UserLayout = () => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -26,7 +27,7 @@ const UserLayout = () => {
     DELIVERY: 'Delivery staff',
   };
 
-  const navLink = (to: string, label: string, icon: 'map' | 'settings' | 'user') => {
+  const navLink = (to: string, label: string, icon: IconName) => {
     const active = location.pathname === to;
     return (
       <Link
@@ -34,7 +35,7 @@ const UserLayout = () => {
         onClick={() => setMenuOpen(false)}
         className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
           active
-            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+            ? 'bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300'
             : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
         }`}
       >
@@ -51,6 +52,8 @@ const UserLayout = () => {
           <Brand />
 
           <nav className="hidden items-center gap-1 md:flex">
+            {user?.role === 'BUYER' && navLink('/buyer/welcome', 'Home', 'dashboard')}
+            {user?.role === 'BUYER' && navLink('/buyer', 'Order eggs', 'egg')}
             {navLink('/tracking', 'Tracking', 'map')}
             {navLink('/profile', 'Profile', 'user')}
             {user?.role === 'ADMIN' && navLink('/admin', 'Admin', 'settings')}
@@ -139,6 +142,8 @@ const UserLayout = () => {
               </div>
             </div>
             <div className="space-y-1">
+              {user?.role === 'BUYER' && navLink('/buyer/welcome', 'Home', 'dashboard')}
+              {user?.role === 'BUYER' && navLink('/buyer', 'Order eggs', 'egg')}
               {navLink('/tracking', 'Tracking', 'map')}
               {navLink('/profile', 'Profile', 'user')}
               {user?.role === 'ADMIN' && navLink('/admin', 'Admin', 'settings')}

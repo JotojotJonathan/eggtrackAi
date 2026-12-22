@@ -29,26 +29,26 @@ const Login = () => {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 lg:grid lg:grid-cols-2">
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-emerald-950 p-12 text-white lg:flex">
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-brand-950 p-12 text-white lg:flex">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500 text-white">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-500 text-white">
             <Icon name="egg" className="h-5 w-5" strokeWidth={2} />
           </span>
           <div className="leading-tight">
             <p className="text-lg font-bold tracking-tight">EggTrack</p>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-300">Poultry Ops</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-brand-300">Poultry Ops</p>
           </div>
         </div>
 
         <div className="max-w-md">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">Farm to doorstep</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-300">Farm to doorstep</p>
           <h1 className="mt-4 text-4xl font-bold leading-tight tracking-tight">
             One workspace for production, orders, and deliveries.
           </h1>
-          <p className="mt-4 text-sm leading-relaxed text-emerald-100/80">
+          <p className="mt-4 text-sm leading-relaxed text-brand-100/80">
             Track daily egg counts, manage buyer orders, dispatch deliveries, and keep inventory accurate in real time.
           </p>
-          <div className="mt-8 space-y-3 text-sm text-emerald-50/90">
+          <div className="mt-8 space-y-3 text-sm text-brand-50/90">
             {[
               ['egg', 'Daily production by size and grade'],
               ['orders', 'Order approvals and payment tracking'],
@@ -65,7 +65,7 @@ const Login = () => {
           </div>
         </div>
 
-        <p className="text-xs text-emerald-200/60">Corazon, San Miguel, Bohol</p>
+        <p className="text-xs text-brand-200/60">Corazon, San Miguel, Bohol</p>
       </aside>
 
       <main className="flex min-h-screen items-center justify-center p-6 lg:p-12">
@@ -109,7 +109,7 @@ const Login = () => {
 
           <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
             New buyer?{' '}
-            <Link to="/register" className="font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400">
+            <Link to="/register" className="font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400">
               Create an account
             </Link>
           </p>

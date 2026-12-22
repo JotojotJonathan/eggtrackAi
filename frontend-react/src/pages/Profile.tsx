@@ -7,6 +7,7 @@ import {
 } from '../api/api';
 import { useAuth } from '../context/AuthContext';
 import MediaImage from '../components/MediaImage';
+import BuyerLocationEditor from '../components/BuyerLocationEditor';
 import { Button, Card, Field, Input, PageHeader } from '../components/ui';
 import toast from 'react-hot-toast';
 
@@ -161,6 +162,8 @@ const Profile = () => {
             </div>
           </div>
         </Card>
+
+        {user?.role === 'BUYER' && <BuyerLocationEditor />}
 
         <Card className="p-6">
           <h2 className="mb-4 text-sm font-semibold text-slate-900 dark:text-white">Account information</h2>

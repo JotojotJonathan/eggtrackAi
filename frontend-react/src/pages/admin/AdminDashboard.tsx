@@ -155,7 +155,7 @@ const AdminDashboard = () => {
                   <Icon name="alerts" className="h-4 w-4 text-slate-500" />
                   <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Recent Alerts</h2>
                 </div>
-                <Link to="/admin/alerts" className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400">
+                <Link to="/admin/alerts" className="text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400">
                   View all
                 </Link>
               </div>
@@ -195,7 +195,7 @@ const AdminDashboard = () => {
                   <Icon name="orders" className="h-4 w-4 text-slate-500" />
                   <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Recent Orders</h2>
                 </div>
-                <Link to="/admin/orders" className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400">
+                <Link to="/admin/orders" className="text-xs font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400">
                   View all
                 </Link>
               </div>

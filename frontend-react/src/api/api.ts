@@ -1,4 +1,5 @@
 import axios from 'axios';
+import type { AppearanceSettings } from '../theme/appearance';
 
 export type EggSize = 'PEEWEE' | 'SMALL' | 'MEDIUM' | 'LARGE' | 'XL' | 'JUMBO';
 export type EggGrade = 'GOOD' | 'DIRTY' | 'BROKEN';
@@ -221,6 +222,20 @@ export interface BuyerProfile {
   full_address: string;
   latitude?: number | null;
   longitude?: number | null;
+  location_source?: 'AUTO' | 'MANUAL';
+}
+
+export interface BuyerAddressInput {
+  province: string;
+  municipality: string;
+  barangay: string;
+  purok?: string;
+  landmark?: string;
+}
+
+export interface BuyerLocationInput {
+  latitude: number;
+  longitude: number;
 }
 
 export type DeliveryStatus = 'PENDING' | 'IN_TRANSIT' | 'DELIVERED' | 'FAILED';
@@ -649,5 +664,13 @@ export const getRatings = () => API.get<DeliveryRating[]>('/ratings/');
 export default API;
 
 export const getMyBuyerProfile = () => API.get<BuyerProfile>('/buyers/me/');
+export const updateMyBuyerProfile = (data: BuyerAddressInput) =>
+  API.patch<BuyerProfile>('/buyers/me/', data);
+export const setMyBuyerLocation = (data: BuyerLocationInput) =>
+  API.post<BuyerProfile>('/buyers/me/location/', data);
 export const validateBuyer = (email: string, phone?: string) =>
   API.post('/validate-buyer/', { email, phone });
+
+export const getAppearanceSettings = () => API.get<AppearanceSettings>('/appearance/');
+export const updateAppearanceSettings = (data: AppearanceSettings) =>
+  API.patch<AppearanceSettings>('/appearance/', data);

@@ -17,6 +17,11 @@ import {
   Spinner,
 } from '../../components/ui';
 import Icon from '../../components/Icon';
+import {
+  PHONE_NUMBER_ERROR,
+  isValidPhoneNumber,
+  sanitizePhoneNumberInput,
+} from '../../utils/phone';
 
 const roleStyles: Record<string, string> = {
   ADMIN: 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-950 dark:text-red-300 dark:ring-red-400/20',
@@ -89,6 +94,10 @@ const AdminUsers = () => {
     }
     if (!formData.first_name && !formData.last_name) {
       toast.error('First name or last name is required');
+      return;
+    }
+    if (formData.phone && !isValidPhoneNumber(formData.phone)) {
+      toast.error(PHONE_NUMBER_ERROR);
       return;
     }
     setSaving(true);
@@ -353,11 +362,18 @@ const AdminUsers = () => {
                   autoComplete="email"
                 />
               </Field>
-              <Field label="Phone">
+              <Field label="Phone" hint="Optional, 11 digits starting with 09">
                 <Input
                   type="tel"
                   value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, phone: sanitizePhoneNumberInput(e.target.value) })
+                  }
+                  placeholder="09171234567"
+                  inputMode="numeric"
+                  maxLength={11}
+                  pattern="09[0-9]{9}"
+                  title={PHONE_NUMBER_ERROR}
                 />
               </Field>
             </div>

@@ -469,7 +469,7 @@ const AdminMapTracker = () => {
                     href={getDirectionsUrl(selectedCoordinates[0], selectedCoordinates[1])}
                     target="_blank"
                     rel="noreferrer"
-                    className="block rounded-lg bg-emerald-600 py-2 text-center text-sm font-medium text-white shadow-sm transition hover:bg-emerald-700"
+                    className="block rounded-lg bg-brand-600 py-2 text-center text-sm font-medium text-white shadow-sm transition hover:bg-brand-700"
                   >
                     Get directions
                   </a>

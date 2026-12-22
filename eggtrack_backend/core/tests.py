@@ -22,6 +22,7 @@ from .media_service import delete_media_file, signed_media_url
 from .models import (
     AIForecast,
     Alert,
+    AppearanceSettings,
     Buyer,
     Delivery,
     Inventory,
@@ -481,6 +482,80 @@ class EggTrackAPITestCase(APITestCase):
                 response = self.client.post('/api/auth/register/', payload, format='json')
                 self.assertEqual(response.status_code, 400)
                 self.assertIn(message.lower(), response.data['error'].lower())
+
+    @patch('core.views._geocode_buyer_async')
+    def test_phone_validation_requires_09_and_exactly_eleven_digits(self, geocode):
+        base = {
+            'username': 'phonebuyer',
+            'password': 'VeryStrongPass123!',
+            'email': 'phonebuyer@example.com',
+            'name': 'Phone Buyer',
+            'phone': '09171234567',
+            'province': 'Pangasinan',
+            'municipality': 'Dagupan',
+            'barangay': 'Poblacion',
+        }
+        invalid_numbers = [
+            '0917123456',
+            '091712345678',
+            '08171234567',
+            '0917123456a',
+            '+639171234567',
+            '0917 123 4567',
+        ]
+        for invalid in invalid_numbers:
+            with self.subTest(phone=invalid):
+                response = self.client.post(
+                    '/api/auth/register/',
+                    {**base, 'phone': invalid},
+                    format='json',
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertIn('Invalid phone number', response.data['error'])
+
+        valid = self.client.post('/api/auth/register/', base, format='json')
+        self.assertEqual(valid.status_code, 201)
+        geocode.assert_called_once()
+
+    def test_admin_buyer_and_staff_phone_validation(self):
+        self._auth(self.admin)
+        invalid_buyer = self.client.post(
+            '/api/buyers/',
+            {
+                'name': 'Invalid Phone Buyer',
+                'email': 'invalidphone@example.com',
+                'phone': '639171234567',
+            },
+            format='json',
+        )
+        self.assertEqual(invalid_buyer.status_code, 400)
+        self.assertIn('phone', invalid_buyer.data)
+
+        with patch('core.views.geocode_buyer'):
+            valid_buyer = self.client.post(
+                '/api/buyers/',
+                {
+                    'name': 'Valid Phone Buyer',
+                    'email': 'validphone@example.com',
+                    'phone': '09171234567',
+                },
+                format='json',
+            )
+        self.assertEqual(valid_buyer.status_code, 201)
+
+        invalid_staff = self.client.post(
+            '/api/auth/create_staff/',
+            {
+                'username': 'invalidstaffphone',
+                'password': 'VeryStrongPass123!',
+                'role': 'WORKER',
+                'name': 'Invalid Staff',
+                'phone': '08171234567',
+            },
+            format='json',
+        )
+        self.assertEqual(invalid_staff.status_code, 400)
+        self.assertIn('Invalid phone number', invalid_staff.data['error'])
 
     def test_create_staff_account(self):
         self._auth(self.admin)
@@ -1117,6 +1192,162 @@ class EggTrackAPITestCase(APITestCase):
             format='json',
         )
         self.assertEqual(forbidden.status_code, 403)
+
+    @patch('core.views.geocode_buyer', return_value=(16.05, 120.34))
+    def test_buyer_can_update_own_structured_address(self, geocode):
+        self.buyer.latitude = 16.0
+        self.buyer.longitude = 120.0
+        self.buyer.location_source = 'AUTO'
+        self.buyer.save(update_fields=['latitude', 'longitude', 'location_source'])
+        self._auth(self.buyer_user)
+
+        response = self.client.patch(
+            '/api/buyers/me/',
+            {
+                'province': 'Bohol',
+                'municipality': 'Tagbilaran City',
+                'barangay': 'Poblacion I',
+                'purok': 'Purok 2',
+                'landmark': 'Near plaza',
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.buyer.refresh_from_db()
+        self.assertEqual(self.buyer.province, 'Bohol')
+        self.assertEqual(self.buyer.municipality, 'Tagbilaran City')
+        self.assertEqual(self.buyer.barangay, 'Poblacion I')
+        self.assertEqual(self.buyer.purok, 'Purok 2')
+        self.assertEqual(self.buyer.landmark, 'Near plaza')
+        self.assertIsNone(self.buyer.latitude)
+        self.assertIsNone(self.buyer.longitude)
+        self.assertEqual(self.buyer.location_source, 'AUTO')
+        geocode.assert_called_once_with(self.buyer, force=True)
+        self.assertEqual(response.data['location_source'], 'AUTO')
+        self.other_buyer.refresh_from_db()
+        self.assertEqual(self.other_buyer.province, 'Pangasinan')
+
+    def test_buyer_address_update_validation(self):
+        self._auth(self.buyer_user)
+        missing = self.client.patch(
+            '/api/buyers/me/',
+            {'province': 'Bohol', 'municipality': '', 'barangay': 'Poblacion'},
+            format='json',
+        )
+        self.assertEqual(missing.status_code, 400)
+        self.assertIn('municipality', missing.data['error'])
+
+        no_fields = self.client.patch(
+            '/api/buyers/me/',
+            {'name': 'Changed'},
+            format='json',
+        )
+        self.assertEqual(no_fields.status_code, 400)
+
+        self._auth(self.worker)
+        forbidden = self.client.patch(
+            '/api/buyers/me/',
+            {'province': 'Bohol', 'municipality': 'Tagbilaran City', 'barangay': 'Poblacion I'},
+            format='json',
+        )
+        self.assertEqual(forbidden.status_code, 404)
+
+    @patch('core.views.geocode_buyer', return_value=(16.05, 120.34))
+    def test_buyer_manual_pin_precedence_and_structured_update_resets_it(self, geocode):
+        self._auth(self.buyer_user)
+        pinned = self.client.post(
+            '/api/buyers/me/location/',
+            {'latitude': 9.9912, 'longitude': 124.3456},
+            format='json',
+        )
+        self.assertEqual(pinned.status_code, 200)
+        self.buyer.refresh_from_db()
+        self.assertEqual(self.buyer.location_source, 'MANUAL')
+        self.assertAlmostEqual(self.buyer.latitude, 9.9912)
+        self.assertAlmostEqual(self.buyer.longitude, 124.3456)
+        self.assertEqual(pinned.data['location_source'], 'MANUAL')
+        geocode.assert_not_called()
+
+        invalid = self.client.post(
+            '/api/buyers/me/location/',
+            {'latitude': 200, 'longitude': 124.3456},
+            format='json',
+        )
+        self.assertEqual(invalid.status_code, 400)
+
+        updated = self.client.patch(
+            '/api/buyers/me/',
+            {
+                'province': 'Bohol',
+                'municipality': 'San Miguel',
+                'barangay': 'Corazon',
+            },
+            format='json',
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.buyer.refresh_from_db()
+        self.assertEqual(self.buyer.location_source, 'AUTO')
+        self.assertIsNone(self.buyer.latitude)
+        geocode.assert_called_once_with(self.buyer, force=True)
+
+    def test_appearance_settings_are_public_and_admin_managed(self):
+        public = self.client.get('/api/appearance/')
+        self.assertEqual(public.status_code, 200)
+        self.assertEqual(public.data['primary_color'], '#059669')
+        self.assertEqual(public.data['font_family'], 'system')
+        self.assertEqual(public.data['font_size'], 'medium')
+
+        self._auth(self.worker)
+        forbidden = self.client.patch(
+            '/api/appearance/',
+            {'primary_color': '#123456'},
+            format='json',
+        )
+        self.assertEqual(forbidden.status_code, 403)
+
+        self._auth(self.admin)
+        updated = self.client.patch(
+            '/api/appearance/',
+            {
+                'primary_color': '#123abc',
+                'font_family': 'georgia',
+                'font_size': 'large',
+            },
+            format='json',
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.data['primary_color'], '#123ABC')
+        self.assertEqual(AppearanceSettings.objects.count(), 1)
+
+        self.client.force_authenticate(user=None)
+        persisted = self.client.get('/api/appearance/')
+        self.assertEqual(persisted.data['primary_color'], '#123ABC')
+        self.assertEqual(persisted.data['font_family'], 'georgia')
+        self.assertEqual(persisted.data['font_size'], 'large')
+
+        self._auth(self.admin)
+        for payload in (
+            {'primary_color': 'blue'},
+            {'primary_color': '#12345'},
+            {'font_family': 'comic-sans'},
+            {'font_size': 'huge'},
+        ):
+            with self.subTest(payload=payload):
+                response = self.client.patch('/api/appearance/', payload, format='json')
+                self.assertEqual(response.status_code, 400)
+
+        reset = self.client.patch(
+            '/api/appearance/',
+            {
+                'primary_color': '#059669',
+                'font_family': 'system',
+                'font_size': 'medium',
+            },
+            format='json',
+        )
+        self.assertEqual(reset.status_code, 200)
+        self.assertEqual(reset.data['primary_color'], '#059669')
 
     def test_avatar_upload_me_and_delete(self):
         self._auth(self.worker)

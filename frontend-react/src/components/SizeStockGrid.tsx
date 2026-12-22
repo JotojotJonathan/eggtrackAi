@@ -50,8 +50,8 @@ const SizeStockGrid = ({
             title={isOutOfStock ? 'Out of stock' : `${availableEggs} eggs available`}
             className={`rounded-xl border p-3 text-left transition ${
               isSelected
-                ? 'border-emerald-600 bg-emerald-50 ring-2 ring-emerald-500/20 dark:border-emerald-500 dark:bg-emerald-950/50'
-                : 'border-slate-200 bg-white hover:border-emerald-400 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-700'
+                ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-500/20 dark:border-brand-500 dark:bg-brand-950/50'
+                : 'border-slate-200 bg-white hover:border-brand-400 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-brand-700'
             } ${isDisabled ? 'cursor-not-allowed opacity-45' : 'cursor-pointer'}`}
           >
             <div className="flex items-start justify-between gap-2">
@@ -59,7 +59,7 @@ const SizeStockGrid = ({
                 {option.shortLabel}
               </span>
               {isSelected && (
-                <span className="rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                <span className="rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                   Selected
                 </span>
               )}
@@ -71,7 +71,7 @@ const SizeStockGrid = ({
               className={`mt-1 text-[11px] font-medium ${
                 isOutOfStock
                   ? 'text-red-600 dark:text-red-400'
-                  : 'text-emerald-700 dark:text-emerald-400'
+                  : 'text-brand-700 dark:text-brand-400'
               }`}
             >
               {isOutOfStock

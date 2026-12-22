@@ -318,11 +318,11 @@ const Worker = () => {
             </p>
           </div>
           {totals.total > 0 && (
-            <div className="rounded-xl bg-emerald-50 px-3 py-2 text-right dark:bg-emerald-950">
-              <p className="text-lg font-bold text-emerald-700 dark:text-emerald-300">
+            <div className="rounded-xl bg-brand-50 px-3 py-2 text-right dark:bg-brand-950">
+              <p className="text-lg font-bold text-brand-700 dark:text-brand-300">
                 {totals.total}
               </p>
-              <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+              <p className="text-[11px] text-brand-700 dark:text-brand-400">
                 eggs · {formatTrays(totals.total)} trays
               </p>
             </div>
@@ -407,7 +407,7 @@ const Worker = () => {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-xs font-bold text-brand-700 dark:bg-brand-950 dark:text-brand-300">
                         {size.shortLabel}
                       </span>
                       <div>
@@ -532,7 +532,7 @@ const Worker = () => {
           </h3>
           {forecast ? (
             <div className="mt-3">
-              <p className="text-3xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
+              <p className="text-3xl font-bold tracking-tight text-brand-600 dark:text-brand-400">
                 {forecast.forecasted_eggs}
               </p>
               <p className="text-sm text-slate-500 dark:text-slate-400">eggs</p>
@@ -604,7 +604,7 @@ const Worker = () => {
                           <button
                             type="button"
                             onClick={() => handleEdit(record)}
-                            className="rounded-md px-2 py-1 text-xs font-medium text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
+                            className="rounded-md px-2 py-1 text-xs font-medium text-brand-700 transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-950"
                           >
                             Edit
                           </button>

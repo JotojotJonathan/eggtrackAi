@@ -77,7 +77,7 @@ const AdminAlerts = () => {
                 onClick={() => setFilter(key)}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium capitalize transition ${
                   filter === key
-                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                    ? 'bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300'
                     : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                 }`}
               >
@@ -115,7 +115,7 @@ const AdminAlerts = () => {
                         {a.alert_type}
                       </span>
                       {!a.is_read && (
-                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                        <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700 dark:bg-brand-950 dark:text-brand-300">
                           New
                         </span>
                       )}

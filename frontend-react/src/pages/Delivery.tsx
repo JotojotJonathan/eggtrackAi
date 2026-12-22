@@ -278,7 +278,7 @@ const Delivery = () => {
               href={getDirectionsUrl(routeTo[0], routeTo[1])}
               target="_blank"
               rel="noreferrer"
-              className="flex flex-1 items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-700"
+              className="flex flex-1 items-center justify-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-brand-700"
             >
               Open route in Google Maps
             </a>
@@ -362,7 +362,7 @@ const Delivery = () => {
           ) : (
             <div className="max-h-[500px] space-y-3 overflow-y-auto">
               {completed.map((d) => (
-                <div key={d.id} className="rounded-xl border border-slate-200 border-l-4 border-l-emerald-400 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60">
+                <div key={d.id} className="rounded-xl border border-slate-200 border-l-4 border-l-brand-400 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="font-semibold text-slate-900 dark:text-white">{d.order_number || `#${d.order}`}</p>

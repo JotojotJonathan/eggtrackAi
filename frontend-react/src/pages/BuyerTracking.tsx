@@ -64,7 +64,7 @@ const BuyerTracking = () => {
             action={
               <Link
                 to="/buyer"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-brand-700"
               >
                 Place an order
               </Link>
@@ -109,14 +109,14 @@ const BuyerTracking = () => {
                         {i > 0 && (
                           <span
                             className={`absolute right-1/2 top-3.5 h-0.5 w-full ${
-                              complete ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-slate-700'
+                              complete ? 'bg-brand-500' : 'bg-slate-200 dark:bg-slate-700'
                             }`}
                           />
                         )}
                         <span
                           className={`relative z-10 flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
                             complete
-                              ? 'bg-emerald-600 text-white'
+                              ? 'bg-brand-600 text-white'
                               : 'bg-slate-100 text-slate-500 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-700'
                           }`}
                         >
@@ -125,7 +125,7 @@ const BuyerTracking = () => {
                         <span
                           className={`mt-2 text-center text-[11px] font-medium ${
                             complete
-                              ? 'text-emerald-700 dark:text-emerald-400'
+                              ? 'text-brand-700 dark:text-brand-400'
                               : 'text-slate-500 dark:text-slate-400'
                           }`}
                         >

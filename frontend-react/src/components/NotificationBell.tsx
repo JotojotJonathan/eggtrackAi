@@ -101,7 +101,7 @@ const NotificationBell = () => {
               <button
                 type="button"
                 onClick={handleMarkAllRead}
-                className="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400"
+                className="text-xs font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400"
               >
                 Mark all read
               </button>
@@ -121,12 +121,12 @@ const NotificationBell = () => {
                   key={n.id}
                   onClick={() => handleClick(n)}
                   className={`block w-full border-b border-slate-100 px-4 py-3 text-left transition last:border-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/60 ${
-                    !n.is_read ? 'bg-emerald-50/60 dark:bg-emerald-950/40' : ''
+                    !n.is_read ? 'bg-brand-50/60 dark:bg-brand-950/40' : ''
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-medium text-slate-900 dark:text-white">{n.title}</p>
-                    {!n.is_read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-emerald-500" />}
+                    {!n.is_read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" />}
                   </div>
                   <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                     {n.message}

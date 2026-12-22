@@ -92,8 +92,8 @@ const AdminAIForecast = () => {
       />
 
       <Card className="overflow-hidden">
-        <div className="border-b border-slate-200 bg-emerald-50/60 px-6 py-4 dark:border-slate-800 dark:bg-emerald-950/30">
-          <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
+        <div className="border-b border-slate-200 bg-brand-50/60 px-6 py-4 dark:border-slate-800 dark:bg-brand-950/30">
+          <div className="flex items-center gap-2 text-brand-800 dark:text-brand-300">
             <Icon name="trendingUp" className="h-4 w-4" />
             <h2 className="text-sm font-semibold">Tomorrow's Forecast</h2>
           </div>
@@ -182,7 +182,7 @@ const AdminAIForecast = () => {
               </dl>
             </div>
           ) : (
-            <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+            <div className="flex items-start gap-3 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800 dark:border-brand-900 dark:bg-brand-950/40 dark:text-brand-300">
               <Icon name="shield" className="mt-0.5 h-4 w-4 shrink-0" />
               No anomalies detected. Production is within the normal range.
             </div>
@@ -213,7 +213,7 @@ const AdminAIForecast = () => {
               </dl>
             </div>
           ) : (
-            <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+            <div className="flex items-start gap-3 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800 dark:border-brand-900 dark:bg-brand-950/40 dark:text-brand-300">
               <Icon name="shield" className="mt-0.5 h-4 w-4 shrink-0" />
               Orders are within forecasted production.
             </div>
@@ -240,7 +240,7 @@ const AdminAIForecast = () => {
               </dl>
             </div>
           ) : (
-            <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+            <div className="flex items-start gap-3 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800 dark:border-brand-900 dark:bg-brand-950/40 dark:text-brand-300">
               <Icon name="shield" className="mt-0.5 h-4 w-4 shrink-0" />
               Inventory is above the low-stock threshold.
             </div>

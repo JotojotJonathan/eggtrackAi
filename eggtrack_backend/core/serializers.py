@@ -1,14 +1,19 @@
 from rest_framework import serializers
 from .models import (
-    Buyer, DeliveryRating, Production, ProductionSizeCount, Order, Payment,
-    Delivery, Alert, AIForecast, UserProfile, Inventory, InventoryItem,
-    EggPrice, StockLog, EGGS_PER_TRAY,
+    AppearanceSettings, Buyer, DeliveryRating, Production, ProductionSizeCount,
+    Order, Payment, Delivery, Alert, AIForecast, UserProfile, Inventory,
+    InventoryItem, EggPrice, StockLog, EGGS_PER_TRAY,
 )
 from django.contrib.auth.models import User
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from .media_service import signed_media_url
 from .pricing import get_order_unit_price
+from .validators import (
+    PHONE_NUMBER_ERROR,
+    is_valid_phone_number,
+    normalize_phone_number,
+)
 
 
 class SignedImageField(serializers.ImageField):
@@ -23,6 +28,12 @@ class BuyerSerializer(serializers.ModelSerializer):
         model = Buyer
         fields = '__all__'
         read_only_fields = ['user', 'location_source']
+
+    def validate_phone(self, value):
+        phone = normalize_phone_number(value)
+        if not is_valid_phone_number(phone):
+            raise serializers.ValidationError(PHONE_NUMBER_ERROR)
+        return phone
 
 
 class ProductionSizeCountSerializer(serializers.ModelSerializer):
@@ -385,3 +396,26 @@ class DeliveryRatingSerializer(serializers.ModelSerializer):
         if value is None or value < 1 or value > 5:
             raise serializers.ValidationError('Rating must be between 1 and 5')
         return value
+
+
+class AppearanceSettingsSerializer(serializers.ModelSerializer):
+    primary_color = serializers.RegexField(
+        r'^#[0-9A-Fa-f]{6}$',
+        error_messages={
+            'invalid': 'Primary color must be a valid 6-digit HEX color',
+        },
+    )
+
+    class Meta:
+        model = AppearanceSettings
+        fields = [
+            'id',
+            'primary_color',
+            'font_family',
+            'font_size',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'updated_at']
+
+    def validate_primary_color(self, value):
+        return value.upper()

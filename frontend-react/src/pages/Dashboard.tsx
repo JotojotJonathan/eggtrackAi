@@ -13,7 +13,7 @@ const Dashboard = () => {
     case 'WORKER':
       return <Navigate to="/worker" replace />;
     case 'BUYER':
-      return <Navigate to="/buyer" replace />;
+      return <Navigate to="/buyer/welcome" replace />;
     case 'DELIVERY':
       return <Navigate to="/delivery" replace />;
     default:

@@ -21,11 +21,12 @@ from datetime import datetime, timedelta
 import time
 
 from .models import (
-    Buyer, Production, Order, Delivery, Alert, AIForecast,
+    AppearanceSettings, Buyer, Production, Order, Delivery, Alert, AIForecast,
     UserProfile, Inventory, InventoryItem, EggPrice, Payment,
     StockLog, Notification, DeliveryRating, EGG_SIZE_CHOICES,
 )
 from .serializers import (
+    AppearanceSettingsSerializer,
     BuyerSerializer,
     ProductionSerializer,
     OrderSerializer,
@@ -52,6 +53,11 @@ from .media_service import (
     MEDIA_STORAGE_ERRORS,
     delete_media_file,
     signed_media_url,
+)
+from .validators import (
+    PHONE_NUMBER_ERROR,
+    is_valid_phone_number,
+    normalize_phone_number,
 )
 
 # Inventory service imports
@@ -109,6 +115,54 @@ def user_is_admin(user):
             or (hasattr(user, 'profile') and user.profile.role == 'ADMIN')
         )
     )
+
+
+def _get_user_buyer(user):
+    linked = getattr(user, 'buyer_profile', None)
+    if linked is not None:
+        return linked
+    if not user or not user.is_authenticated or not user.email:
+        return None
+    return Buyer.objects.filter(
+        Q(user=user) | Q(email__iexact=user.email)
+    ).first()
+
+
+def _parse_buyer_coordinates(data):
+    try:
+        latitude = float(data.get('latitude'))
+        longitude = float(data.get('longitude'))
+    except (TypeError, ValueError):
+        raise ValueError('Valid latitude and longitude are required')
+
+    if (
+        not math.isfinite(latitude)
+        or not math.isfinite(longitude)
+        or not -90 <= latitude <= 90
+        or not -180 <= longitude <= 180
+    ):
+        raise ValueError(
+            'Latitude must be -90 to 90 and longitude -180 to 180'
+        )
+    return latitude, longitude
+
+
+def _buyer_profile_data(buyer):
+    return {
+        'id': buyer.id,
+        'name': buyer.name,
+        'email': buyer.email,
+        'phone': buyer.phone,
+        'province': buyer.province,
+        'municipality': buyer.municipality,
+        'barangay': buyer.barangay,
+        'purok': buyer.purok,
+        'landmark': buyer.landmark,
+        'full_address': buyer.full_address,
+        'latitude': buyer.latitude,
+        'longitude': buyer.longitude,
+        'location_source': buyer.location_source,
+    }
 
 
 class IsAdminRole(permissions.BasePermission):
@@ -191,24 +245,9 @@ class BuyerViewSet(viewsets.ModelViewSet):
         """Set an exact manually pinned location for a buyer"""
         buyer = get_object_or_404(Buyer, pk=pk)
         try:
-            latitude = float(request.data.get('latitude'))
-            longitude = float(request.data.get('longitude'))
-        except (TypeError, ValueError):
-            return Response(
-                {'error': 'Valid latitude and longitude are required'},
-                status=400,
-            )
-
-        if (
-            not math.isfinite(latitude)
-            or not math.isfinite(longitude)
-            or not -90 <= latitude <= 90
-            or not -180 <= longitude <= 180
-        ):
-            return Response(
-                {'error': 'Latitude must be -90 to 90 and longitude -180 to 180'},
-                status=400,
-            )
+            latitude, longitude = _parse_buyer_coordinates(request.data)
+        except ValueError as e:
+            return Response({'error': str(e)}, status=400)
 
         buyer.latitude = latitude
         buyer.longitude = longitude
@@ -1449,7 +1488,7 @@ def register_buyer(request):
 
     username = str(data['username']).strip()
     email = str(data['email']).strip().lower()
-    phone = str(data['phone']).strip()
+    phone = normalize_phone_number(data['phone'])
 
     if len(username) < 3 or len(username) > 150:
         return Response({'error': 'Username must be 3-150 characters'}, status=400)
@@ -1461,8 +1500,8 @@ def register_buyer(request):
     except ValidationError:
         return Response({'error': 'Invalid email address'}, status=400)
 
-    if not re.fullmatch(r'[0-9+\-\s()]{7,20}', phone):
-        return Response({'error': 'Invalid phone number'}, status=400)
+    if not is_valid_phone_number(phone):
+        return Response({'error': PHONE_NUMBER_ERROR}, status=400)
 
     try:
         validate_password(str(data['password']))
@@ -1539,6 +1578,7 @@ def create_staff_account(request):
     name = str(data.get('name', '')).strip()
     first_name = str(data.get('first_name', '')).strip()
     last_name = str(data.get('last_name', '')).strip()
+    phone = normalize_phone_number(data.get('phone', ''))
 
     if not username or not password or not role:
         return Response({'error': 'username, password, and role are required'}, status=400)
@@ -1559,6 +1599,9 @@ def create_staff_account(request):
             validate_email(email)
         except ValidationError:
             return Response({'error': 'Invalid email address'}, status=400)
+
+    if phone and not is_valid_phone_number(phone):
+        return Response({'error': PHONE_NUMBER_ERROR}, status=400)
 
     try:
         validate_password(password)
@@ -1582,7 +1625,7 @@ def create_staff_account(request):
             UserProfile.objects.create(
                 user=user,
                 role=role,
-                phone=str(data.get('phone', '')).strip(),
+                phone=phone,
             )
         return Response({
             'status': 'created',
@@ -1596,36 +1639,110 @@ def create_staff_account(request):
         return Response({'error': str(e)}, status=400)
 
 
-@api_view(['GET'])
+@api_view(['GET', 'PATCH'])
 @permission_classes([IsAuthenticated])
 def get_my_buyer_profile(request):
-    """Get the buyer profile linked to the logged-in user"""
-    buyer = None
-    linked = getattr(request.user, 'buyer_profile', None)
-    if linked is not None:
-        buyer = linked
-    else:
-        buyer = Buyer.objects.filter(
-            Q(user=request.user) | Q(email__iexact=request.user.email)
-        ).first()
+    """Get or update the buyer profile linked to the logged-in user"""
+    buyer = _get_user_buyer(request.user)
 
     if buyer is None:
         return Response({'detail': 'No buyer profile found'}, status=404)
 
-    return Response({
-        'id': buyer.id,
-        'name': buyer.name,
-        'email': buyer.email,
-        'phone': buyer.phone,
-        'province': buyer.province,
-        'municipality': buyer.municipality,
-        'barangay': buyer.barangay,
-        'purok': buyer.purok,
-        'landmark': buyer.landmark,
-        'full_address': buyer.full_address,
-        'latitude': buyer.latitude,
-        'longitude': buyer.longitude,
-    })
+    if request.method == 'PATCH':
+        address_fields = ('province', 'municipality', 'barangay', 'purok', 'landmark')
+        if not any(field in request.data for field in address_fields):
+            return Response(
+                {'error': 'Provide at least one address field'},
+                status=400,
+            )
+
+        values = {}
+        for field in address_fields:
+            raw = request.data.get(field, getattr(buyer, field))
+            values[field] = str(raw or '').strip()
+
+        for field in ('province', 'municipality', 'barangay'):
+            if not values[field]:
+                return Response(
+                    {'error': f'{field} is required'},
+                    status=400,
+                )
+
+        limits = {
+            'province': 100,
+            'municipality': 100,
+            'barangay': 100,
+            'purok': 100,
+            'landmark': 200,
+        }
+        for field, limit in limits.items():
+            if len(values[field]) > limit:
+                return Response(
+                    {'error': f'{field} is too long'},
+                    status=400,
+                )
+
+        changed_fields = [
+            field for field in address_fields
+            if values[field] != (getattr(buyer, field) or '')
+        ]
+        if changed_fields:
+            for field, value in values.items():
+                setattr(buyer, field, value)
+            buyer.latitude = None
+            buyer.longitude = None
+            buyer.location_source = 'AUTO'
+            buyer.save()
+            try:
+                geocode_buyer(buyer, force=True)
+            except Exception as e:
+                print(f"Geocode error: {e}")
+
+    return Response(_buyer_profile_data(buyer))
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def set_my_buyer_location(request):
+    """Set a manual map pin for the logged-in buyer's delivery location"""
+    buyer = _get_user_buyer(request.user)
+    if buyer is None:
+        return Response({'detail': 'No buyer profile found'}, status=404)
+
+    try:
+        latitude, longitude = _parse_buyer_coordinates(request.data)
+    except ValueError as e:
+        return Response({'error': str(e)}, status=400)
+
+    buyer.latitude = latitude
+    buyer.longitude = longitude
+    buyer.location_source = 'MANUAL'
+    buyer.save(update_fields=['latitude', 'longitude', 'location_source', 'updated_at'])
+    return Response(_buyer_profile_data(buyer))
+
+
+@api_view(['GET', 'PATCH'])
+@permission_classes([AllowAny])
+def appearance_settings(request):
+    """Read global appearance settings, or update them as an admin"""
+    instance = AppearanceSettings.objects.filter(pk=1).first()
+    if request.method == 'GET':
+        serializer = AppearanceSettingsSerializer(instance or AppearanceSettings())
+        return Response(serializer.data)
+
+    if not user_is_admin(request.user):
+        return Response({'error': 'Admin access required'}, status=403)
+
+    if instance is None:
+        instance = AppearanceSettings.objects.create(pk=1)
+    serializer = AppearanceSettingsSerializer(
+        instance,
+        data=request.data,
+        partial=True,
+    )
+    serializer.is_valid(raise_exception=True)
+    serializer.save()
+    return Response(serializer.data)
 
 
 @api_view(['GET', 'POST'])

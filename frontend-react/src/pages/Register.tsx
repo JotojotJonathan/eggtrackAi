@@ -6,6 +6,11 @@ import { provinces, barangays, provincesList } from '../data/philippines';
 import Icon from '../components/Icon';
 import Brand from '../components/Brand';
 import { Button, Field, Input, Select } from '../components/ui';
+import {
+  PHONE_NUMBER_ERROR,
+  isValidPhoneNumber,
+  sanitizePhoneNumberInput,
+} from '../utils/phone';
 
 const STEPS = ['Account', 'Personal', 'Address'];
 
@@ -36,6 +41,8 @@ const Register = () => {
       setFormData({ ...formData, province: value, municipality: '', barangay: '' });
     } else if (name === 'municipality') {
       setFormData({ ...formData, municipality: value, barangay: '' });
+    } else if (name === 'phone') {
+      setFormData({ ...formData, phone: sanitizePhoneNumberInput(value) });
     } else {
       setFormData({ ...formData, [name]: value });
     }
@@ -60,6 +67,10 @@ const Register = () => {
         toast.error('Please fill name and phone');
         return;
       }
+      if (!isValidPhoneNumber(formData.phone)) {
+        toast.error(PHONE_NUMBER_ERROR);
+        return;
+      }
     }
     setStep(step + 1);
   };
@@ -68,6 +79,10 @@ const Register = () => {
     e.preventDefault();
     if (!formData.province || !formData.municipality || !formData.barangay) {
       toast.error('Please complete address');
+      return;
+    }
+    if (!isValidPhoneNumber(formData.phone)) {
+      toast.error(PHONE_NUMBER_ERROR);
       return;
     }
 
@@ -96,26 +111,26 @@ const Register = () => {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 lg:grid lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-      <aside className="relative hidden flex-col justify-between bg-emerald-950 p-12 text-white lg:flex">
+      <aside className="relative hidden flex-col justify-between bg-brand-950 p-12 text-white lg:flex">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500 text-white">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-500 text-white">
             <Icon name="egg" className="h-5 w-5" strokeWidth={2} />
           </span>
           <div className="leading-tight">
             <p className="text-lg font-bold tracking-tight">EggTrack</p>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-300">Poultry Ops</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-brand-300">Poultry Ops</p>
           </div>
         </div>
 
         <div className="max-w-sm">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">Buyer account</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-300">Buyer account</p>
           <h1 className="mt-4 text-4xl font-bold leading-tight tracking-tight">
             Fresh eggs, delivered to your doorstep.
           </h1>
-          <p className="mt-4 text-sm leading-relaxed text-emerald-100/80">
+          <p className="mt-4 text-sm leading-relaxed text-brand-100/80">
             Create an account to place orders, track deliveries, and receive updates from the farm.
           </p>
-          <div className="mt-8 space-y-3 text-sm text-emerald-50/90">
+          <div className="mt-8 space-y-3 text-sm text-brand-50/90">
             {[
               ['inventory', 'Live stock by egg size and grade'],
               ['wallet', 'Transparent pricing per piece or tray'],
@@ -131,7 +146,7 @@ const Register = () => {
           </div>
         </div>
 
-        <p className="text-xs text-emerald-200/60">Corazon, San Miguel, Bohol</p>
+        <p className="text-xs text-brand-200/60">Corazon, San Miguel, Bohol</p>
       </aside>
 
       <main className="flex min-h-screen items-center justify-center p-6 lg:p-12">
@@ -156,9 +171,9 @@ const Register = () => {
                     <span
                       className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
                         done
-                          ? 'bg-emerald-600 text-white'
+                          ? 'bg-brand-600 text-white'
                           : active
-                            ? 'bg-emerald-50 text-emerald-700 ring-2 ring-emerald-500 dark:bg-emerald-950 dark:text-emerald-300'
+                            ? 'bg-brand-50 text-brand-700 ring-2 ring-brand-500 dark:bg-brand-950 dark:text-brand-300'
                             : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                       }`}
                     >
@@ -177,7 +192,7 @@ const Register = () => {
                   {index < STEPS.length - 1 && (
                     <span
                       className={`mx-3 h-px flex-1 ${
-                        done ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-slate-700'
+                        done ? 'bg-brand-500' : 'bg-slate-200 dark:bg-slate-700'
                       }`}
                     />
                   )}
@@ -251,14 +266,18 @@ const Register = () => {
                     required
                   />
                 </Field>
-                <Field label="Phone number" required>
+                <Field label="Phone number" hint="11 digits, starting with 09" required>
                   <Input
                     type="tel"
                     name="phone"
                     value={formData.phone}
                     onChange={handleChange}
-                    placeholder="09XX XXX XXXX"
+                    placeholder="09171234567"
                     autoComplete="tel"
+                    inputMode="numeric"
+                    maxLength={11}
+                    pattern="09[0-9]{9}"
+                    title={PHONE_NUMBER_ERROR}
                     required
                   />
                 </Field>
@@ -349,7 +368,7 @@ const Register = () => {
 
           <p className="mt-5 text-center text-sm text-slate-500 dark:text-slate-400">
             Already have an account?{' '}
-            <Link to="/login" className="font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400">
+            <Link to="/login" className="font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400">
               Sign in
             </Link>
           </p>

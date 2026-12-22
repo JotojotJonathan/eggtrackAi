@@ -20,6 +20,7 @@ const navItems: { path: string; label: string; icon: IconName }[] = [
   // { path: '/admin/forecast', label: 'AI Forecast', icon: 'forecast' },
   { path: '/admin/reports', label: 'Reports', icon: 'reports' },
   { path: '/admin/map', label: 'Delivery Map', icon: 'map' },
+  { path: '/admin/settings', label: 'Appearance', icon: 'settings' },
   // { path: '/admin/ratings', label: 'Ratings', icon: 'star' },
 ];
 
@@ -67,7 +68,7 @@ const AdminLayout = () => {
                 onClick={() => setSidebarOpen(false)}
                 className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
                   active
-                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                    ? 'bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
                 }`}
               >

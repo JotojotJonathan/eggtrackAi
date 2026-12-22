@@ -25,6 +25,11 @@ import {
   Spinner,
 } from '../../components/ui';
 import toast from 'react-hot-toast';
+import {
+  PHONE_NUMBER_ERROR,
+  isValidPhoneNumber,
+  sanitizePhoneNumberInput,
+} from '../../utils/phone';
 
 const AdminBuyers = () => {
   const [buyers, setBuyers] = useState<Buyer[]>([]);
@@ -116,6 +121,10 @@ const AdminBuyers = () => {
   const handleSave = async () => {
     if (!formData.name || !formData.email || !formData.phone) {
       toast.error('Name, email, and phone are required');
+      return;
+    }
+    if (!isValidPhoneNumber(formData.phone)) {
+      toast.error(PHONE_NUMBER_ERROR);
       return;
     }
     setSaving(true);
@@ -291,12 +300,18 @@ const AdminBuyers = () => {
                   placeholder="Juan Dela Cruz"
                 />
               </Field>
-              <Field label="Phone" required>
+              <Field label="Phone" hint="11 digits, starting with 09" required>
                 <Input
-                  type="text"
+                  type="tel"
                   value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  placeholder="09XX XXX XXXX"
+                  onChange={(e) =>
+                    setFormData({ ...formData, phone: sanitizePhoneNumberInput(e.target.value) })
+                  }
+                  placeholder="09171234567"
+                  inputMode="numeric"
+                  maxLength={11}
+                  pattern="09[0-9]{9}"
+                  title={PHONE_NUMBER_ERROR}
                 />
               </Field>
             </div>

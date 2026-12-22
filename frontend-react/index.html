@@ -4,7 +4,27 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>frontend-react</title>
+    <title>EggTrack AI</title>
+    <script>
+      (function () {
+        try {
+          var cached = JSON.parse(localStorage.getItem('eggtrack_appearance_vars') || 'null');
+          if (!cached || typeof cached !== 'object') return;
+          var keys = [
+            '--brand-50', '--brand-100', '--brand-200', '--brand-300', '--brand-400', '--brand-500',
+            '--brand-600', '--brand-700', '--brand-800', '--brand-900', '--brand-950',
+            '--app-font-family', '--app-font-size'
+          ];
+          var root = document.documentElement;
+          keys.forEach(function (key) {
+            if (typeof cached[key] === 'string') root.style.setProperty(key, cached[key]);
+          });
+          if (typeof cached['--app-font-size'] === 'string') {
+            root.style.fontSize = cached['--app-font-size'];
+          }
+        } catch (error) {}
+      })();
+    </script>
 
     <!-- PWA Meta Tags -->
     <meta name="theme-color" content="#15803d" />
