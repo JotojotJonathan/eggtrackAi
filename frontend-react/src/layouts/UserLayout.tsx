@@ -35,7 +35,7 @@ const UserLayout = () => {
         onClick={() => setMenuOpen(false)}
         className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
           active
-            ? 'bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300'
+            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
             : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
         }`}
       >

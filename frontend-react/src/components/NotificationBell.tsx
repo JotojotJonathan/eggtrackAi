@@ -14,7 +14,7 @@ interface NotificationItem {
   created_at: string;
 }
 
-const NotificationBell = ({ inheritColor = false }: { inheritColor?: boolean }) => {
+const NotificationBell = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -78,11 +78,7 @@ const NotificationBell = ({ inheritColor = false }: { inheritColor?: boolean }) 
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className={`relative rounded-lg p-2 transition ${
-          inheritColor
-            ? 'text-app-navbar-text hover:bg-app-navbar-hover'
-            : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white'
-        }`}
+        className="relative rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
         title="Notifications"
         aria-label="Notifications"
       >
@@ -95,7 +91,7 @@ const NotificationBell = ({ inheritColor = false }: { inheritColor?: boolean }) 
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-app-surface shadow-xl dark:border-slate-700">
+        <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
           <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/60">
             <span className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
               <Icon name="alerts" className="h-4 w-4" />
@@ -105,7 +101,7 @@ const NotificationBell = ({ inheritColor = false }: { inheritColor?: boolean }) 
               <button
                 type="button"
                 onClick={handleMarkAllRead}
-                className="text-xs font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400"
+                className="text-xs font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400"
               >
                 Mark all read
               </button>
@@ -125,12 +121,12 @@ const NotificationBell = ({ inheritColor = false }: { inheritColor?: boolean }) 
                   key={n.id}
                   onClick={() => handleClick(n)}
                   className={`block w-full border-b border-slate-100 px-4 py-3 text-left transition last:border-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/60 ${
-                    !n.is_read ? 'bg-brand-50/60 dark:bg-brand-950/40' : ''
+                    !n.is_read ? 'bg-emerald-50/60 dark:bg-emerald-950/40' : ''
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-medium text-slate-900 dark:text-white">{n.title}</p>
-                    {!n.is_read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" />}
+                    {!n.is_read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-emerald-500" />}
                   </div>
                   <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                     {n.message}

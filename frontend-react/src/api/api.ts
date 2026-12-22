@@ -1,5 +1,4 @@
 import axios from 'axios';
-import type { AppearanceSettings } from '../theme/appearance';
 
 export type EggSize = 'PEEWEE' | 'SMALL' | 'MEDIUM' | 'LARGE' | 'XL' | 'JUMBO';
 export type EggGrade = 'GOOD' | 'DIRTY' | 'BROKEN';
@@ -670,7 +669,3 @@ export const setMyBuyerLocation = (data: BuyerLocationInput) =>
   API.post<BuyerProfile>('/buyers/me/location/', data);
 export const validateBuyer = (email: string, phone?: string) =>
   API.post('/validate-buyer/', { email, phone });
-
-export const getAppearanceSettings = () => API.get<AppearanceSettings>('/appearance/');
-export const updateAppearanceSettings = (data: AppearanceSettings) =>
-  API.patch<AppearanceSettings>('/appearance/', data);

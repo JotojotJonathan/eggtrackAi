@@ -346,7 +346,7 @@ const AdminOrders = () => {
                           type="button"
                           onClick={() => openLedgerModal(o)}
                           title="Open payment ledger"
-                          className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                          className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                         >
                           <StatusPill status={o.payment_status || 'UNPAID'} />
                         </button>

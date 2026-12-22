@@ -21,7 +21,7 @@ import {
   trayQuantityToEggs,
 } from '../components/trayQuantity';
 import type { TrayQuantityValue } from '../components/trayQuantity';
-import { Button, Card, EmptyState, Input, Textarea } from '../components/ui';
+import { Button, Card, EmptyState, Input, LoadingRegion, Skeleton, Textarea } from '../components/ui';
 import toast from 'react-hot-toast';
 
 const SIZES: { value: EggSize; label: string; shortLabel: string }[] = [
@@ -96,6 +96,7 @@ const Worker = () => {
   const [forecast, setForecast] = useState<Forecast | null>(null);
   const [loading, setLoading] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [forecastLoading, setForecastLoading] = useState(true);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editingLegacy, setEditingLegacy] = useState(false);
 
@@ -111,6 +112,7 @@ const Worker = () => {
   };
 
   const loadForecast = async () => {
+    setForecastLoading(true);
     try {
       const res = await getTomorrowForecast();
       setForecast(res.data);
@@ -119,6 +121,8 @@ const Worker = () => {
         console.error('Error loading forecast:', error);
       }
       setForecast(null);
+    } finally {
+      setForecastLoading(false);
     }
   };
 
@@ -143,6 +147,8 @@ const Worker = () => {
           console.error('Error loading forecast:', error);
         }
         if (active) setForecast(null);
+      } finally {
+        if (active) setForecastLoading(false);
       }
     };
 
@@ -318,11 +324,11 @@ const Worker = () => {
             </p>
           </div>
           {totals.total > 0 && (
-            <div className="rounded-xl bg-brand-50 px-3 py-2 text-right dark:bg-brand-950">
-              <p className="text-lg font-bold text-brand-700 dark:text-brand-300">
+            <div className="rounded-xl bg-emerald-50 px-3 py-2 text-right dark:bg-emerald-950">
+              <p className="text-lg font-bold text-emerald-700 dark:text-emerald-300">
                 {totals.total}
               </p>
-              <p className="text-[11px] text-brand-700 dark:text-brand-400">
+              <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
                 eggs · {formatTrays(totals.total)} trays
               </p>
             </div>
@@ -407,7 +413,7 @@ const Worker = () => {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-xs font-bold text-brand-700 dark:bg-brand-950 dark:text-brand-300">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                         {size.shortLabel}
                       </span>
                       <div>
@@ -530,9 +536,15 @@ const Worker = () => {
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
             Tomorrow&apos;s forecast
           </h3>
-          {forecast ? (
+          {forecastLoading ? (
+            <LoadingRegion label="Loading tomorrow's forecast..." className="mt-3">
+              <Skeleton className="h-9 w-24" />
+              <Skeleton className="mt-1.5 h-4 w-12" />
+              <Skeleton className="mt-2 h-4 w-36" />
+            </LoadingRegion>
+          ) : forecast ? (
             <div className="mt-3">
-              <p className="text-3xl font-bold tracking-tight text-brand-600 dark:text-brand-400">
+              <p className="text-3xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
                 {forecast.forecasted_eggs}
               </p>
               <p className="text-sm text-slate-500 dark:text-slate-400">eggs</p>
@@ -552,15 +564,39 @@ const Worker = () => {
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
               Recent history
             </h3>
-            {historyLoading && (
-              <span className="text-xs text-slate-400 dark:text-slate-500">
-                Loading...
-              </span>
-            )}
           </div>
 
           <div className="mt-3 max-h-96 overflow-auto">
-            {history.length === 0 ? (
+            {historyLoading ? (
+              <LoadingRegion label="Loading production history...">
+                <table className="w-full min-w-[560px] text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                      <th className="px-2 py-2">Date</th>
+                      <th className="px-2 py-2">Batch</th>
+                      <th className="px-2 py-2 text-right">Total</th>
+                      <th className="px-2 py-2 text-right">Good</th>
+                      <th className="px-2 py-2 text-right">Dirty</th>
+                      <th className="px-2 py-2 text-right">Broken</th>
+                      <th className="px-2 py-2 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {Array.from({ length: 5 }).map((_, index) => (
+                      <tr key={index}>
+                        <td className="px-2 py-3"><Skeleton className="h-3.5 w-20" /></td>
+                        <td className="px-2 py-3"><Skeleton className="h-3.5 w-24" /></td>
+                        <td className="px-2 py-3"><Skeleton className="ml-auto h-3.5 w-12" /></td>
+                        <td className="px-2 py-3"><Skeleton className="ml-auto h-3.5 w-12" /></td>
+                        <td className="px-2 py-3"><Skeleton className="ml-auto h-3.5 w-12" /></td>
+                        <td className="px-2 py-3"><Skeleton className="ml-auto h-3.5 w-12" /></td>
+                        <td className="px-2 py-3"><Skeleton className="ml-auto h-6 w-24 rounded-md" /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </LoadingRegion>
+            ) : history.length === 0 ? (
               <EmptyState icon="egg" title="No records yet" description="Your saved production entries will show here." />
             ) : (
               <table className="w-full min-w-[560px] text-sm">
@@ -604,7 +640,7 @@ const Worker = () => {
                           <button
                             type="button"
                             onClick={() => handleEdit(record)}
-                            className="rounded-md px-2 py-1 text-xs font-medium text-brand-700 transition hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-950"
+                            className="rounded-md px-2 py-1 text-xs font-medium text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
                           >
                             Edit
                           </button>

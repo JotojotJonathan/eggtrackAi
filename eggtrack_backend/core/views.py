@@ -21,12 +21,11 @@ from datetime import datetime, timedelta
 import time
 
 from .models import (
-    AppearanceSettings, Buyer, Production, Order, Delivery, Alert, AIForecast,
+    Buyer, Production, Order, Delivery, Alert, AIForecast,
     UserProfile, Inventory, InventoryItem, EggPrice, Payment,
     StockLog, Notification, DeliveryRating, EGG_SIZE_CHOICES,
 )
 from .serializers import (
-    AppearanceSettingsSerializer,
     BuyerSerializer,
     ProductionSerializer,
     OrderSerializer,
@@ -1719,30 +1718,6 @@ def set_my_buyer_location(request):
     buyer.location_source = 'MANUAL'
     buyer.save(update_fields=['latitude', 'longitude', 'location_source', 'updated_at'])
     return Response(_buyer_profile_data(buyer))
-
-
-@api_view(['GET', 'PATCH'])
-@permission_classes([AllowAny])
-def appearance_settings(request):
-    """Read global appearance settings, or update them as an admin"""
-    instance = AppearanceSettings.objects.filter(pk=1).first()
-    if request.method == 'GET':
-        serializer = AppearanceSettingsSerializer(instance or AppearanceSettings())
-        return Response(serializer.data)
-
-    if not user_is_admin(request.user):
-        return Response({'error': 'Admin access required'}, status=403)
-
-    if instance is None:
-        instance = AppearanceSettings.objects.create(pk=1)
-    serializer = AppearanceSettingsSerializer(
-        instance,
-        data=request.data,
-        partial=True,
-    )
-    serializer.is_valid(raise_exception=True)
-    serializer.save()
-    return Response(serializer.data)
 
 
 @api_view(['GET', 'POST'])

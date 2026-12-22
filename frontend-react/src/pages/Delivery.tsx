@@ -9,7 +9,7 @@ import {
 import type { PaymentMethod } from '../api/api';
 import toast from 'react-hot-toast';
 import MediaImage from '../components/MediaImage';
-import { Button, Card, EmptyState, Field, Input, Modal, Select, Textarea } from '../components/ui';
+import { Button, Card, EmptyState, Field, Input, LoadingRegion, Modal, Select, Skeleton, Textarea } from '../components/ui';
 import StatusPill from '../components/StatusPill';
 import L from 'leaflet';
 import 'leaflet-routing-machine';
@@ -85,9 +85,38 @@ const RoutingMachine = ({ from, to }: { from: [number, number]; to: [number, num
   return null;
 };
 
+const DeliveryProofImage = ({
+  src,
+  onRefresh,
+}: {
+  src: string;
+  onRefresh?: () => Promise<void> | void;
+}) => {
+  const [loaded, setLoaded] = useState(false);
+
+  return (
+    <div className="relative h-24 w-24 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
+      {!loaded && <Skeleton className="absolute inset-0" />}
+      <MediaImage
+        src={src}
+        alt="Delivery proof"
+        className="h-full w-full object-cover"
+        onLoad={() => setLoaded(true)}
+        onRefresh={onRefresh}
+        fallback={
+          <span className="relative z-10 flex h-full w-full items-center justify-center bg-slate-50 p-1 text-center text-[11px] text-slate-400 dark:bg-slate-900 dark:text-slate-500">
+            Image unavailable
+          </span>
+        }
+      />
+    </div>
+  );
+};
+
 const Delivery = () => {
   const [pending, setPending] = useState<any[]>([]);
   const [completed, setCompleted] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedDelivery, setSelectedDelivery] = useState<any>(null);
   const [showModal, setShowModal] = useState(false);
   const [showFailModal, setShowFailModal] = useState(false);
@@ -106,10 +135,11 @@ const Delivery = () => {
     })}`;
 
   useEffect(() => {
-    loadDeliveries();
+    loadDeliveries(true);
   }, []);
 
-  const loadDeliveries = async () => {
+  const loadDeliveries = async (showLoading = false) => {
+    if (showLoading) setLoading(true);
     try {
       const pendingRes = await getPendingDeliveries();
       setPending(pendingRes.data);
@@ -117,6 +147,8 @@ const Delivery = () => {
       setCompleted(allRes.data.filter((d: any) => d.status === 'DELIVERED').slice(0, 20));
     } catch (error) {
       console.error('Error loading deliveries:', error);
+    } finally {
+      if (showLoading) setLoading(false);
     }
   };
 
@@ -219,6 +251,15 @@ const Delivery = () => {
           </Button>
         </div>
 
+        {loading ? (
+          <LoadingRegion label="Loading delivery map...">
+            <div aria-hidden="true" className="space-y-4">
+              <Skeleton className="h-4 w-80 max-w-full" />
+              <Skeleton className="h-[450px] w-full rounded-xl" />
+            </div>
+          </LoadingRegion>
+        ) : (
+          <>
         <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">
           Select a pending delivery to view its road route and exact location.
         </p>
@@ -278,7 +319,7 @@ const Delivery = () => {
               href={getDirectionsUrl(routeTo[0], routeTo[1])}
               target="_blank"
               rel="noreferrer"
-              className="flex flex-1 items-center justify-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-brand-700"
+              className="flex flex-1 items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-700"
             >
               Open route in Google Maps
             </a>
@@ -292,6 +333,8 @@ const Delivery = () => {
             </a>
           </div>
         )}
+          </>
+        )}
       </Card>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -299,7 +342,27 @@ const Delivery = () => {
           <h2 className="mb-4 text-lg font-semibold tracking-tight text-slate-900 dark:text-white lg:text-xl">
             Pending deliveries
           </h2>
-          {pending.length === 0 ? (
+          {loading ? (
+            <LoadingRegion label="Loading pending deliveries..." className="space-y-3">
+              {Array.from({ length: 3 }).map((_, index) => (
+                <div
+                  key={index}
+                  className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex-1 space-y-2">
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="h-3.5 w-40" />
+                      <Skeleton className="h-3.5 w-full max-w-sm" />
+                      <Skeleton className="h-3.5 w-28" />
+                      <Skeleton className="h-3.5 w-20" />
+                    </div>
+                    <Skeleton className="h-8 w-20 rounded-lg" />
+                  </div>
+                </div>
+              ))}
+            </LoadingRegion>
+          ) : pending.length === 0 ? (
             <EmptyState icon="truck" title="No pending deliveries" description="New assigned deliveries will appear here." />
           ) : (
             <div className="space-y-3">
@@ -357,12 +420,39 @@ const Delivery = () => {
           <h2 className="mb-4 text-lg font-semibold tracking-tight text-slate-900 dark:text-white lg:text-xl">
             Completed deliveries
           </h2>
-          {completed.length === 0 ? (
+          {loading ? (
+            <LoadingRegion label="Loading completed deliveries..." className="space-y-3">
+              {Array.from({ length: 2 }).map((_, index) => (
+                <div
+                  key={index}
+                  className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-2">
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="h-3.5 w-24" />
+                    </div>
+                    <Skeleton className="h-6 w-20 rounded-full" />
+                  </div>
+                  <Skeleton className="mt-2 h-3.5 w-48" />
+                  <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg bg-white/70 p-3 dark:bg-slate-900/50">
+                    {Array.from({ length: 4 }).map((__, itemIndex) => (
+                      <Skeleton key={itemIndex} className="h-3.5 w-24" />
+                    ))}
+                  </div>
+                  <div className="mt-3">
+                    <Skeleton className="mb-1 h-3 w-20" />
+                    <Skeleton className="h-24 w-24 rounded-lg" />
+                  </div>
+                </div>
+              ))}
+            </LoadingRegion>
+          ) : completed.length === 0 ? (
             <EmptyState icon="check" title="No completed deliveries" description="Delivered orders will be listed here." />
           ) : (
             <div className="max-h-[500px] space-y-3 overflow-y-auto">
               {completed.map((d) => (
-                <div key={d.id} className="rounded-xl border border-slate-200 border-l-4 border-l-brand-400 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60">
+                <div key={d.id} className="rounded-xl border border-slate-200 border-l-4 border-l-emerald-400 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="font-semibold text-slate-900 dark:text-white">{d.order_number || `#${d.order}`}</p>
@@ -385,16 +475,9 @@ const Delivery = () => {
                   {d.photo_proof && (
                     <div className="mt-3">
                       <p className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">Image Proof</p>
-                      <MediaImage
+                      <DeliveryProofImage
                         src={d.photo_proof}
-                        alt="Delivery proof"
-                        className="h-24 w-24 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
-                        onRefresh={loadDeliveries}
-                        fallback={
-                          <span className="flex h-24 w-24 items-center justify-center rounded-lg border border-dashed border-slate-300 text-center text-[11px] text-slate-400 dark:border-slate-700 dark:text-slate-500">
-                            Image unavailable
-                          </span>
-                        }
+                        onRefresh={() => loadDeliveries()}
                       />
                     </div>
                   )}

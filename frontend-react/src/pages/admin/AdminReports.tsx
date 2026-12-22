@@ -5,7 +5,7 @@ import autoTable from 'jspdf-autotable';
 import toast from 'react-hot-toast';
 import { downloadBackup, getReports } from '../../api/api';
 import type { ReportData } from '../../api/api';
-import { useAdminAppearance } from '../../context/AdminAppearanceContext';
+import { useTheme } from '../../context/ThemeContext';
 import { Button, Card, PageHeader, Spinner, StatCard } from '../../components/ui';
 
 const EMPTY_REPORT: ReportData = {
@@ -18,8 +18,7 @@ const AdminReports = () => {
   const [data, setData] = useState<ReportData>(EMPTY_REPORT);
   const [loading, setLoading] = useState(true);
   const [backingUp, setBackingUp] = useState(false);
-  const { appearance } = useAdminAppearance();
-  const dark = appearance.theme_mode === 'dark';
+  const { dark } = useTheme();
 
   useEffect(() => {
     loadReports();

@@ -353,7 +353,7 @@ const AdminDeliveries = () => {
               {proofDelivery.buyer_lat && proofDelivery.buyer_lng && (
                 <Link
                   to={`/admin/map?order=${proofDelivery.order}`}
-                  className="inline-flex items-center justify-center rounded-lg bg-brand-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-brand-700"
+                  className="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-700"
                 >
                   View on map
                 </Link>

@@ -236,7 +236,7 @@ const BuyerLocationEditor = () => {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
               <Icon name="location" className="h-4 w-4" />
             </span>
             Delivery location
@@ -249,7 +249,7 @@ const BuyerLocationEditor = () => {
         <span
           className={`self-start rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
             isManual
-              ? 'bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300'
+              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
               : hasPin
                 ? 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
                 : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'

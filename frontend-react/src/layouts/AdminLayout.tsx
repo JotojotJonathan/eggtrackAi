@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import NotificationBell from '../components/NotificationBell';
 import Brand from '../components/Brand';
 import Icon from '../components/Icon';
@@ -19,13 +20,13 @@ const navItems: { path: string; label: string; icon: IconName }[] = [
   // { path: '/admin/forecast', label: 'AI Forecast', icon: 'forecast' },
   { path: '/admin/reports', label: 'Reports', icon: 'reports' },
   { path: '/admin/map', label: 'Delivery Map', icon: 'map' },
-  { path: '/admin/settings', label: 'Appearance', icon: 'settings' },
   // { path: '/admin/ratings', label: 'Ratings', icon: 'star' },
 ];
 
 const AdminLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { user, logout, refreshUser } = useAuth();
+  const { dark, toggle } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -35,18 +36,18 @@ const AdminLayout = () => {
   };
 
   return (
-    <div className="flex min-h-screen bg-app-page transition-colors">
+    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-200 bg-app-sidebar text-app-sidebar-text transition-transform duration-200 dark:border-slate-800 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-200 bg-white transition-transform duration-200 dark:border-slate-800 dark:bg-slate-900 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 px-5 dark:border-slate-800">
-          <Brand inheritColor />
+          <Brand />
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="rounded-lg p-1.5 text-app-sidebar-text hover:bg-app-sidebar-hover lg:hidden"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 lg:hidden dark:hover:bg-slate-800"
             aria-label="Close navigation"
           >
             <Icon name="x" className="h-4 w-4" />
@@ -54,7 +55,7 @@ const AdminLayout = () => {
         </div>
 
         <nav className="sidebar-scroll flex-1 space-y-0.5 overflow-y-auto px-3 py-4">
-          <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] opacity-55">
+          <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
             Operations
           </p>
           {navItems.map((item) => {
@@ -66,8 +67,8 @@ const AdminLayout = () => {
                 onClick={() => setSidebarOpen(false)}
                 className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
                   active
-                    ? 'bg-app-sidebar-active text-app-sidebar-active-text'
-                    : 'text-app-sidebar-text hover:bg-app-sidebar-hover'
+                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
                 }`}
               >
                 <Icon name={item.icon} className="h-[18px] w-[18px]" />
@@ -79,7 +80,7 @@ const AdminLayout = () => {
 
         <div className="shrink-0 border-t border-slate-200 p-4 dark:border-slate-800">
           <div className="mb-3 flex items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-app-sidebar-hover text-app-sidebar-text">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
               {user?.avatar_url ? (
                 <MediaImage
                   src={user.avatar_url}
@@ -93,14 +94,14 @@ const AdminLayout = () => {
               )}
             </span>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-app-sidebar-text">{user?.username}</p>
-              <p className="text-xs opacity-65">Administrator</p>
+              <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{user?.username}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Administrator</p>
             </div>
           </div>
           <button
             type="button"
             onClick={handleLogout}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-app-sidebar-text transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-slate-700 dark:hover:border-red-900 dark:hover:bg-red-950 dark:hover:text-red-300"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-slate-700 dark:text-slate-300 dark:hover:border-red-900 dark:hover:bg-red-950 dark:hover:text-red-300"
           >
             <Icon name="logout" className="h-4 w-4" />
             Sign out
@@ -116,12 +117,12 @@ const AdminLayout = () => {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-app-navbar px-4 text-app-navbar-text dark:border-slate-800 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 lg:px-8">
           <div className="flex items-center gap-3 lg:hidden">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="rounded-lg p-2 text-app-navbar-text transition hover:bg-app-navbar-hover"
+              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
               aria-label="Open navigation"
             >
               <Icon name="menu" className="h-5 w-5" />
@@ -129,18 +130,19 @@ const AdminLayout = () => {
             <Brand compact />
           </div>
           <div className="hidden lg:block">
-            <p className="text-sm font-medium opacity-70">Admin workspace</p>
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Admin workspace</p>
           </div>
           <div className="flex items-center gap-1.5">
-            <Link
-              to="/admin/settings"
-              className="rounded-lg p-2 text-app-navbar-text transition hover:bg-app-navbar-hover"
-              title="Appearance settings"
-              aria-label="Appearance settings"
+            <button
+              type="button"
+              onClick={toggle}
+              className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+              title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-label="Toggle theme"
             >
-              <Icon name="settings" className="h-5 w-5" />
-            </Link>
-            <NotificationBell inheritColor />
+              <Icon name={dark ? 'sun' : 'moon'} className="h-5 w-5" />
+            </button>
+            <NotificationBell />
           </div>
         </header>
 

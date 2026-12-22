@@ -26,7 +26,6 @@ urlpatterns = [
     path('buyers/me/', views.get_my_buyer_profile, name='my-buyer-profile'),  # ✅ BEFORE router
     path('buyers/me/location/', views.set_my_buyer_location, name='my-buyer-location'),
     path('buyers/geocode_all/', views.BuyerViewSet.as_view({'post': 'geocode_all'}), name='geocode-all'),
-    path('appearance/', views.appearance_settings, name='appearance-settings'),
     path('orders/<int:order_id>/payments/', views.order_payments, name='order-payments'),
     path('orders/<int:order_id>/payments/<int:payment_id>/', views.order_payment_detail, name='order-payment-detail'),
     path('prices/', views.get_egg_prices, name='egg-prices'),

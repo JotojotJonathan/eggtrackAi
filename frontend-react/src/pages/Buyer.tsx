@@ -455,8 +455,8 @@ const Buyer = () => {
           Place an order
         </h2>
 
-        <div className="mt-4 rounded-xl border border-brand-200 border-l-4 border-l-brand-500 bg-brand-50 p-4 dark:border-brand-900 dark:bg-brand-950/40">
-          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-brand-700 dark:text-brand-400">
+        <div className="mt-4 rounded-xl border border-emerald-200 border-l-4 border-l-emerald-500 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/40">
+          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
             Delivering to
           </p>
           <p className="font-semibold text-slate-900 dark:text-white">
@@ -497,7 +497,7 @@ const Buyer = () => {
                   onClick={() => handleUnitChange(false)}
                   className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition ${
                     !formData.is_tray
-                      ? 'bg-white text-brand-700 shadow-sm dark:bg-slate-900 dark:text-brand-300'
+                      ? 'bg-white text-emerald-700 shadow-sm dark:bg-slate-900 dark:text-emerald-300'
                       : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
@@ -508,7 +508,7 @@ const Buyer = () => {
                   onClick={() => handleUnitChange(true)}
                   className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition ${
                     formData.is_tray
-                      ? 'bg-white text-brand-700 shadow-sm dark:bg-slate-900 dark:text-brand-300'
+                      ? 'bg-white text-emerald-700 shadow-sm dark:bg-slate-900 dark:text-emerald-300'
                       : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
@@ -563,7 +563,7 @@ const Buyer = () => {
           </div>
 
           <details className="mt-4">
-            <summary className="cursor-pointer text-sm font-medium text-brand-700 hover:underline dark:text-brand-400">
+            <summary className="cursor-pointer text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400">
               View full price list
             </summary>
             <div className="mt-2 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
@@ -639,7 +639,7 @@ const Buyer = () => {
               <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
                 Total amount
               </label>
-              <div className="rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm font-bold text-brand-700 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-300">
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
                 {formatCurrency(totalAmount)}
               </div>
             </div>
@@ -685,7 +685,7 @@ const Buyer = () => {
             {myOrders.map((order) => (
               <div
                 key={order.id}
-                className="rounded-xl border border-slate-200 p-3 transition hover:border-brand-300 hover:shadow-sm dark:border-slate-800 dark:hover:border-brand-800"
+                className="rounded-xl border border-slate-200 p-3 transition hover:border-emerald-300 hover:shadow-sm dark:border-slate-800 dark:hover:border-emerald-800"
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className="font-medium text-slate-900 dark:text-white">
@@ -776,7 +776,7 @@ const Buyer = () => {
             </div>
             <div className="flex justify-between border-t border-slate-200 pt-2 font-bold dark:border-slate-800">
               <span className="text-slate-900 dark:text-white">Total</span>
-              <span className="text-brand-600 dark:text-brand-400">
+              <span className="text-emerald-600 dark:text-emerald-400">
                 {formatCurrency(selectedOrder.total_amount)}
               </span>
             </div>

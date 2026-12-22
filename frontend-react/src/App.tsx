@@ -2,7 +2,6 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
-import { AdminAppearanceProvider } from './context/AdminAppearanceContext';
 import ProtectedRoute from './components/ProtectedRoute';
 
 import AdminLayout from './layouts/AdminLayout';
@@ -28,7 +27,6 @@ import AdminMapTracker from './pages/admin/AdminMapTracker';
 import AdminUsers from './pages/admin/AdminUsers';
 import AdminReports from './pages/admin/AdminReports';
 import AdminInventory from './pages/admin/AdminInventory';
-import AdminSettings from './pages/admin/AdminSettings';
 // import AdminRatings from './pages/admin/AdminRatings';
 import Register from './pages/Register';
 
@@ -79,7 +77,7 @@ function App() {
               <Route path="/delivery" element={<Delivery />} />
             </Route>
 
-            <Route element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminAppearanceProvider><AdminLayout /></AdminAppearanceProvider></ProtectedRoute>}>
+            <Route element={<ProtectedRoute allowedRoles={['ADMIN']}><AdminLayout /></ProtectedRoute>}>
               <Route path="/admin" element={<AdminDashboard />} />
               <Route path="/admin/production" element={<AdminProduction />} />
               <Route path="/admin/orders" element={<AdminOrders />} />
@@ -91,7 +89,6 @@ function App() {
               <Route path="/admin/reports" element={<AdminReports />} />
               <Route path="/admin/inventory" element={<AdminInventory />} />
               <Route path="/admin/map" element={<AdminMapTracker />} />
-              <Route path="/admin/settings" element={<AdminSettings />} />
               {/* <Route path="/admin/ratings" element={<AdminRatings />} /> */}
             </Route>
 

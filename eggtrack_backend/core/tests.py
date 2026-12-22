@@ -22,7 +22,6 @@ from .media_service import delete_media_file, signed_media_url
 from .models import (
     AIForecast,
     Alert,
-    AppearanceSettings,
     Buyer,
     Delivery,
     Inventory,
@@ -1290,128 +1289,6 @@ class EggTrackAPITestCase(APITestCase):
         self.assertEqual(self.buyer.location_source, 'AUTO')
         self.assertIsNone(self.buyer.latitude)
         geocode.assert_called_once_with(self.buyer, force=True)
-
-    def test_appearance_settings_are_public_and_admin_managed(self):
-        public = self.client.get('/api/appearance/')
-        self.assertEqual(public.status_code, 200)
-        self.assertEqual(public.data['theme_mode'], 'light')
-        self.assertEqual(public.data['primary_color'], '#059669')
-        self.assertEqual(public.data['font_family'], 'system')
-        self.assertEqual(public.data['font_size'], 'medium')
-        for field in (
-            'sidebar_bg',
-            'sidebar_text',
-            'sidebar_active_bg',
-            'sidebar_active_text',
-            'navbar_bg',
-            'navbar_text',
-            'dashboard_bg',
-            'surface_bg',
-        ):
-            with self.subTest(field=field):
-                self.assertEqual(public.data[field], '')
-
-        self._auth(self.worker)
-        forbidden = self.client.patch(
-            '/api/appearance/',
-            {'primary_color': '#123456'},
-            format='json',
-        )
-        self.assertEqual(forbidden.status_code, 403)
-
-        self._auth(self.admin)
-        updated = self.client.patch(
-            '/api/appearance/',
-            {
-                'theme_mode': 'dark',
-                'primary_color': '#123abc',
-                'font_family': 'georgia',
-                'font_size': 'large',
-                'sidebar_bg': '#0f172a',
-                'sidebar_text': '#cbd5e1',
-                'sidebar_active_bg': '#1d4ed8',
-                'sidebar_active_text': '#ffffff',
-                'navbar_bg': '#111827',
-                'navbar_text': '#f8fafc',
-                'dashboard_bg': '#020617',
-                'surface_bg': '#0f172a',
-            },
-            format='json',
-        )
-        self.assertEqual(updated.status_code, 200)
-        self.assertEqual(updated.data['theme_mode'], 'dark')
-        self.assertEqual(updated.data['primary_color'], '#123ABC')
-        self.assertEqual(updated.data['sidebar_bg'], '#0F172A')
-        self.assertEqual(updated.data['sidebar_text'], '#CBD5E1')
-        self.assertEqual(updated.data['sidebar_active_bg'], '#1D4ED8')
-        self.assertEqual(updated.data['sidebar_active_text'], '#FFFFFF')
-        self.assertEqual(updated.data['navbar_bg'], '#111827')
-        self.assertEqual(updated.data['navbar_text'], '#F8FAFC')
-        self.assertEqual(updated.data['dashboard_bg'], '#020617')
-        self.assertEqual(updated.data['surface_bg'], '#0F172A')
-        self.assertEqual(AppearanceSettings.objects.count(), 1)
-
-        self.client.force_authenticate(user=None)
-        persisted = self.client.get('/api/appearance/')
-        self.assertEqual(persisted.data['theme_mode'], 'dark')
-        self.assertEqual(persisted.data['primary_color'], '#123ABC')
-        self.assertEqual(persisted.data['font_family'], 'georgia')
-        self.assertEqual(persisted.data['font_size'], 'large')
-        self.assertEqual(persisted.data['sidebar_bg'], '#0F172A')
-        self.assertEqual(persisted.data['surface_bg'], '#0F172A')
-
-        self._auth(self.admin)
-        blanked = self.client.patch(
-            '/api/appearance/',
-            {'sidebar_bg': '', 'surface_bg': ''},
-            format='json',
-        )
-        self.assertEqual(blanked.status_code, 200)
-        self.assertEqual(blanked.data['sidebar_bg'], '')
-        self.assertEqual(blanked.data['surface_bg'], '')
-
-        for payload in (
-            {'theme_mode': 'system'},
-            {'primary_color': 'blue'},
-            {'primary_color': '#12345'},
-            {'sidebar_bg': '#12345'},
-            {'sidebar_text': 'slate'},
-            {'sidebar_active_bg': '#12345'},
-            {'sidebar_active_text': '#12345'},
-            {'navbar_bg': '#12345'},
-            {'navbar_text': '#12345'},
-            {'dashboard_bg': '#12345'},
-            {'surface_bg': '#12345'},
-            {'font_family': 'comic-sans'},
-            {'font_size': 'huge'},
-        ):
-            with self.subTest(payload=payload):
-                response = self.client.patch('/api/appearance/', payload, format='json')
-                self.assertEqual(response.status_code, 400)
-
-        reset = self.client.patch(
-            '/api/appearance/',
-            {
-                'theme_mode': 'light',
-                'primary_color': '#059669',
-                'font_family': 'system',
-                'font_size': 'medium',
-                'sidebar_bg': '',
-                'sidebar_text': '',
-                'sidebar_active_bg': '',
-                'sidebar_active_text': '',
-                'navbar_bg': '',
-                'navbar_text': '',
-                'dashboard_bg': '',
-                'surface_bg': '',
-            },
-            format='json',
-        )
-        self.assertEqual(reset.status_code, 200)
-        self.assertEqual(reset.data['theme_mode'], 'light')
-        self.assertEqual(reset.data['primary_color'], '#059669')
-        self.assertEqual(reset.data['dashboard_bg'], '')
-        self.assertEqual(reset.data['surface_bg'], '')
 
     def test_avatar_upload_me_and_delete(self):
         self._auth(self.worker)

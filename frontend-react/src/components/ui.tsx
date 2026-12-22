@@ -4,7 +4,7 @@ import Icon from './Icon';
 import type { IconName } from './Icon';
 
 export const Card = ({ className = '', children }: { className?: string; children: ReactNode }) => (
-  <div className={`rounded-2xl border border-slate-200 bg-app-surface shadow-sm dark:border-slate-800 ${className}`}>
+  <div className={`rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 ${className}`}>
     {children}
   </div>
 );
@@ -23,7 +23,7 @@ export const PageHeader = ({
   <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
     <div className="flex items-start gap-3">
       {icon && (
-        <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300">
+        <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
           <Icon name={icon} className="h-5 w-5" />
         </span>
       )}
@@ -45,7 +45,7 @@ type ButtonSize = 'sm' | 'md' | 'lg';
 
 const buttonVariants: Record<ButtonVariant, string> = {
   primary:
-    'bg-brand-600 text-white shadow-sm hover:bg-brand-700 focus-visible:ring-brand-500 disabled:bg-brand-400',
+    'bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 focus-visible:ring-emerald-500 disabled:bg-emerald-400',
   secondary:
     'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700',
   ghost:
@@ -107,7 +107,7 @@ export const Field = ({
 );
 
 const fieldClass =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-500 dark:disabled:bg-slate-800';
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-500 dark:disabled:bg-slate-800';
 
 export const Input = ({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) => (
   <input className={`${fieldClass} ${className}`} {...props} />
@@ -148,8 +148,47 @@ export const EmptyState = ({
 
 export const Spinner = ({ label = 'Loading...' }: { label?: string }) => (
   <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500 dark:text-slate-400">
-    <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-brand-600 dark:border-slate-700 dark:border-t-brand-400" />
+    <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-emerald-600 dark:border-slate-700 dark:border-t-emerald-400" />
     {label}
+  </div>
+);
+
+export const Skeleton = ({ className = '' }: { className?: string }) => (
+  <div
+    aria-hidden="true"
+    className={`motion-safe:animate-pulse rounded-md bg-slate-200/80 dark:bg-slate-800 ${className}`}
+  />
+);
+
+export const SkeletonText = ({
+  lines = 1,
+  className = '',
+}: {
+  lines?: number;
+  className?: string;
+}) => (
+  <div className={`space-y-2 ${className}`} aria-hidden="true">
+    {Array.from({ length: lines }).map((_, index) => (
+      <Skeleton
+        key={index}
+        className={`h-3 ${index === lines - 1 && lines > 1 ? 'w-2/3' : 'w-full'}`}
+      />
+    ))}
+  </div>
+);
+
+export const LoadingRegion = ({
+  label,
+  className = '',
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) => (
+  <div role="status" aria-live="polite" aria-busy="true" className={className}>
+    <span className="sr-only">{label}</span>
+    {children}
   </div>
 );
 
@@ -223,7 +262,7 @@ export const StatCard = ({
   tone?: 'emerald' | 'amber' | 'blue' | 'red' | 'violet' | 'slate';
 }) => {
   const tones = {
-    emerald: 'bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300',
+    emerald: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
     amber: 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
     blue: 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
     red: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300',
@@ -231,7 +270,7 @@ export const StatCard = ({
     slate: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
   };
   const content = (
-    <Card className="p-5 transition hover:border-brand-300 hover:shadow-md dark:hover:border-brand-800">
+    <Card className="p-5 transition hover:border-emerald-300 hover:shadow-md dark:hover:border-emerald-800">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-slate-500 dark:text-slate-400">{label}</p>
@@ -246,7 +285,7 @@ export const StatCard = ({
   );
 
   return to ? (
-    <Link to={to} className="block rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+    <Link to={to} className="block rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
       {content}
     </Link>
   ) : (

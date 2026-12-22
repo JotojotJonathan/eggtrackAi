@@ -300,7 +300,7 @@ const AdminProduction = () => {
                 >
                   Total trays available
                 </td>
-                <td className="px-4 py-2.5 text-xs font-semibold text-brand-700 dark:text-brand-400">
+                <td className="px-4 py-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                   {formatTrays(inventoryTrays)} trays
                 </td>
               </tr>
@@ -311,7 +311,7 @@ const AdminProduction = () => {
                 >
                   Total eggs sold
                 </td>
-                <td className="px-4 py-2.5 text-xs font-semibold text-brand-700 dark:text-brand-400">
+                <td className="px-4 py-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                   {inventorySold} eggs
                 </td>
               </tr>

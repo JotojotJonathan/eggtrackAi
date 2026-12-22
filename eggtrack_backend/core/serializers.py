@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from .models import (
-    AppearanceSettings, Buyer, DeliveryRating, Production, ProductionSizeCount,
+    Buyer, DeliveryRating, Production, ProductionSizeCount,
     Order, Payment, Delivery, Alert, AIForecast, UserProfile, Inventory,
     InventoryItem, EggPrice, StockLog, EGGS_PER_TRAY,
 )
@@ -396,99 +396,3 @@ class DeliveryRatingSerializer(serializers.ModelSerializer):
         if value is None or value < 1 or value > 5:
             raise serializers.ValidationError('Rating must be between 1 and 5')
         return value
-
-
-class AppearanceSettingsSerializer(serializers.ModelSerializer):
-    COLOR_FIELDS = (
-        'primary_color',
-        'sidebar_bg',
-        'sidebar_text',
-        'sidebar_active_bg',
-        'sidebar_active_text',
-        'navbar_bg',
-        'navbar_text',
-        'dashboard_bg',
-        'surface_bg',
-    )
-
-    primary_color = serializers.RegexField(
-        r'^#[0-9A-Fa-f]{6}$',
-        error_messages={
-            'invalid': 'Primary color must be a valid 6-digit HEX color',
-        },
-    )
-    sidebar_bg = serializers.RegexField(
-        r'^#[0-9A-Fa-f]{6}$',
-        allow_blank=True,
-        required=False,
-        error_messages={'invalid': 'Sidebar background must be a valid 6-digit HEX color'},
-    )
-    sidebar_text = serializers.RegexField(
-        r'^#[0-9A-Fa-f]{6}$',
-        allow_blank=True,
-        required=False,
-        error_messages={'invalid': 'Sidebar text must be a valid 6-digit HEX color'},
-    )
-    sidebar_active_bg = serializers.RegexField(
-        r'^#[0-9A-Fa-f]{6}$',
-        allow_blank=True,
-        required=False,
-        error_messages={'invalid': 'Sidebar active background must be a valid 6-digit HEX color'},
-    )
-    sidebar_active_text = serializers.RegexField(
-        r'^#[0-9A-Fa-f]{6}$',
-        allow_blank=True,
-        required=False,
-        error_messages={'invalid': 'Sidebar active text must be a valid 6-digit HEX color'},
-    )
-    navbar_bg = serializers.RegexField(
-        r'^#[0-9A-Fa-f]{6}$',
-        allow_blank=True,
-        required=False,
-        error_messages={'invalid': 'Navbar background must be a valid 6-digit HEX color'},
-    )
-    navbar_text = serializers.RegexField(
-        r'^#[0-9A-Fa-f]{6}$',
-        allow_blank=True,
-        required=False,
-        error_messages={'invalid': 'Navbar text must be a valid 6-digit HEX color'},
-    )
-    dashboard_bg = serializers.RegexField(
-        r'^#[0-9A-Fa-f]{6}$',
-        allow_blank=True,
-        required=False,
-        error_messages={'invalid': 'Dashboard background must be a valid 6-digit HEX color'},
-    )
-    surface_bg = serializers.RegexField(
-        r'^#[0-9A-Fa-f]{6}$',
-        allow_blank=True,
-        required=False,
-        error_messages={'invalid': 'Card surface must be a valid 6-digit HEX color'},
-    )
-
-    class Meta:
-        model = AppearanceSettings
-        fields = [
-            'id',
-            'theme_mode',
-            'primary_color',
-            'font_family',
-            'font_size',
-            'sidebar_bg',
-            'sidebar_text',
-            'sidebar_active_bg',
-            'sidebar_active_text',
-            'navbar_bg',
-            'navbar_text',
-            'dashboard_bg',
-            'surface_bg',
-            'updated_at',
-        ]
-        read_only_fields = ['id', 'updated_at']
-
-    def validate(self, attrs):
-        for field in self.COLOR_FIELDS:
-            value = attrs.get(field)
-            if value:
-                attrs[field] = value.upper()
-        return attrs
